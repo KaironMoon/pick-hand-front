@@ -14,6 +14,7 @@ import { userAtom } from "@/store/auth-store";
 import ManualPickSignalOptions from "./components/ManualPickSignalOptions";
 import { updatePbjStrategy } from "./pbj-goal.js";
 import { extendMartinAmounts, GH_FIXED_PASI_LEVELS, GH_LABOUCHERE_MAX_COUNT, GH_STRATEGY_MAX_STEP } from "./strategy-step-capacity.js";
+import { calcAmounts, roundP1 } from "./martin-amounts.js";
 import {
   assistDisplayLabel,
   GH_ASSIST_OPTIONS,
@@ -60,24 +61,6 @@ const fmtP1 = (value) => {
   const n = Number(value || 0);
   return Number.isFinite(n) ? n.toFixed(1) : "0.0";
 };
-const roundP1 = (value) => Math.round((Number(value) + Number.EPSILON) * 10) / 10;
-
-function calcAmounts(amounts, editedIdx, editedVal, betType, stepMin, stepMax, decimalP = false) {
-  const normalize = decimalP ? roundP1 : Math.round;
-  const newAmounts = [...amounts];
-  newAmounts[editedIdx] = normalize(editedVal);
-  const minIdx = stepMin - 1;
-  const maxIdx = stepMax - 1;
-  if (betType === "martin" || betType === "kkangbet") {
-    for (let i = editedIdx + 1; i <= maxIdx; i++) newAmounts[i] = normalize(newAmounts[i - 1] * 2);
-    for (let i = editedIdx - 1; i >= minIdx; i--) {
-      newAmounts[i] = Math.max(normalize(newAmounts[i + 1] / 2), decimalP ? 0.1 : 1);
-    }
-  } else if (betType === "fixed") {
-    for (let i = minIdx; i <= maxIdx; i++) newAmounts[i] = normalize(editedVal);
-  }
-  return newAmounts;
-}
 
 function EditableCell({ value, onChange, prefix = "", suffix = "", style = normalCell, disabled = false, decimal = false }) {
   const [editing, setEditing] = useState(false);
@@ -696,7 +679,7 @@ const MartinPatternOnlyRows = memo(function MartinPatternOnlyRows({ martin, onCh
                   />
                 ))}
               </Box>
-              <span style={{ marginLeft: 6 }}>배팅방향</span>
+              <span style={{ marginLeft: 6 }}>배팅</span>
               <PatternCell
                 cellKey={`pattern-only-direction-${rowIndex}`}
                 value={direction}
@@ -704,11 +687,11 @@ const MartinPatternOnlyRows = memo(function MartinPatternOnlyRows({ martin, onCh
               />
               {showWall && <PatternWallCheckbox
                 rule={rule} onChange={(patch) => updateRule(rowIndex, patch)}
-                label="벽치기" ariaLabel={`${z2 ? "마틴Z2" : "마틴B"} ${rowLabel(rowIndex)}번 벽치기`} z2={z2}
+                label="앞" ariaLabel={`${z2 ? "마틴Z2" : "마틴B"} ${rowLabel(rowIndex)}번 벽치기`} z2={z2}
               />}
               {showBackWall && <PatternWallCheckbox
                 rule={rule} onChange={(patch) => updateRule(rowIndex, patch)}
-                label="뒷벽치기" ariaLabel={`마틴Z2 ${rowLabel(rowIndex)}번 뒷벽치기`} back z2={z2}
+                label="뒤" ariaLabel={`마틴Z2 ${rowLabel(rowIndex)}번 뒷벽치기`} back z2={z2}
               />}
               {z2 && <label style={{ display: "inline-flex", alignItems: "center", gap: 4, marginLeft: 6, cursor: "pointer" }}>
                 <input
@@ -717,7 +700,18 @@ const MartinPatternOnlyRows = memo(function MartinPatternOnlyRows({ martin, onCh
                   checked={Boolean(rule.start_only)}
                   onChange={(event) => updateRule(rowIndex, { start_only: event.target.checked })}
                 />
-                시작시만 적용
+                시작
+              </label>}
+              {z2 && <label style={{ display: "inline-flex", alignItems: "center", gap: 4, marginLeft: 6, color: "#ff3030" }}>
+                와일드
+                <select aria-label={`마틴Z2 ${rowLabel(rowIndex)}번 와일드 강도`} value={rule.wild_strength ?? ""}
+                  onChange={(event) => updateRule(rowIndex, { wild_strength: event.target.value || null })}
+                  style={{ width: 44, fontSize: 13 }}>
+                  <option value="" aria-label="미지정"></option>
+                  <option value="strong">강</option>
+                  <option value="medium">중</option>
+                  <option value="weak">약</option>
+                </select>
               </label>}
               <label style={{ display: "inline-flex", alignItems: "center", gap: 4, marginLeft: 6, cursor: "pointer" }}>
                 <input
@@ -738,7 +732,7 @@ const MartinPatternOnlyRows = memo(function MartinPatternOnlyRows({ martin, onCh
                 >
                   <option value={0}>항상</option>
                   {[2, 3, 4, 5, 6].map((missCount) => (
-                    <option key={missCount} value={missCount}>{missCount}M 이상</option>
+                    <option key={missCount} value={missCount}>{missCount}M↑</option>
                   ))}
                 </select>
               )}
@@ -756,7 +750,7 @@ const MartinPatternOnlyRows = memo(function MartinPatternOnlyRows({ martin, onCh
                   userSelect: "none",
                 }}
               >
-                {rule.enabled ? "사용함" : "사용안함"}
+                {rule.enabled ? "사용" : "안씀"}
               </Box>
               {showAssistUsage && (
                 <button
@@ -768,7 +762,7 @@ const MartinPatternOnlyRows = memo(function MartinPatternOnlyRows({ martin, onCh
                     backgroundColor: (rule.assist_enabled ?? rule.enabled) ? GREEN : "#333",
                     color: (rule.assist_enabled ?? rule.enabled) ? "#1b2e1b" : "#888", fontWeight: "bold" }}
                 >
-                  {(rule.assist_enabled ?? rule.enabled) ? "어시사용" : "어시사용안함"}
+                  {(rule.assist_enabled ?? rule.enabled) ? "어시O" : "어시X"}
                 </button>
               )}
             </Box>

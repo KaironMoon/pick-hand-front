@@ -13,9 +13,13 @@ import GhBetPauseControls from "./components/GhBetPauseControls";
 import GhBigRoad2 from "./components/GhBigRoad2";
 import MartinBPatternBoard from "./components/MartinBPatternBoard";
 import GhRoundBetDetailDialog from "./components/GhRoundBetDetailDialog";
+import { GhSixOneEvidence } from "./components/GhExcelPickEvidence";
 import { finalBetCapSummary, martinZRateSummary, martinZPatternPrioritySummary } from "./components/AutoRiskSettings";
 import GhAutoTotalControl from "./components/GhAutoTotalControl";
 import GhSupportNotice from "./components/GhSupportNotice";
+import { GhExcelLineControl, GhExcelPickFilters, GhExcelPickupControls, GhExcelRecentControls, GhExcelSaveButton, GhExcelStrategyTiles } from "./components/GhExcelFrontPreview";
+import { useGhSlotPickSource } from "./components/GhSlotPickSource";
+import GhFrontMartinSettings from "./components/GhFrontMartinSettings";
 import { ghEntrySlot, updateGhGameSearchParams } from "./slot-navigation.js";
 import { manualPickSignalStyle } from "./manual-pick-signals.js";
 import {
@@ -86,6 +90,12 @@ const getShoeResultCount = (data) => {
 
 const GRID_ROWS = 6;
 const GRID_COLS = 40;
+const DEFAULT_LINE_KEEP_ROWS = 3;
+const LINE_KEEP_STORAGE_PREFIX = "gh-line-keep";
+const GH_FRONT_WIDTH = 1082;
+const GH_FRONT_COLUMN_GAP = 11;
+const GH_CONTROL_WIDTH = 372;
+const GH_TIE_COLOR = "#00894d";
 
 function GoalStatusBar({ roundState, autoStatus, gameSlots, gameId, onSlotSelect, slotSelectionBlocked }) {
   const items = buildGoalStatusItems(
@@ -95,7 +105,7 @@ function GoalStatusBar({ roundState, autoStatus, gameSlots, gameId, onSlotSelect
   ).filter((item) => item.key === "overall-pnl");
 
   return (
-    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.5, mb: 2 }}>
+    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.5, mb: 1.25 }}>
       {Array.from({ length: 6 }, (_, index) => {
         const slotNo = index + 1;
         const slot = gameSlots.find((item) => item.slot_no === slotNo);
@@ -119,7 +129,8 @@ function GoalStatusBar({ roundState, autoStatus, gameSlots, gameId, onSlotSelect
               cursor: slotSelectionBlocked ? "default" : "pointer",
               "&:focus-visible": { outline: "2px solid #90caf9", outlineOffset: 2 },
               fontVariantNumeric: "tabular-nums",
-              border: "1px solid #59616d", borderRadius: 1,
+              border: `1px solid ${current ? "#b5c4d3" : "#424b55"}`, borderRadius: 0.5,
+              boxShadow: current ? "inset 0 -2px 0 #b5c4d3" : "none",
               backgroundColor: !occupied || pnl === 0 ? "#11161d" : pnl > 0 ? "#0e5635" : "#63232b",
               color: occupied ? "#fff" : "#888", fontSize: 11, fontWeight: "bold", whiteSpace: "nowrap",
             }}
@@ -394,8 +405,9 @@ function GhLossStopStatus({ roundState, autoStatus }) {
 }
 
 const betPauseTileSx = {
-  minHeight: 24, border: "1px solid #3f4650", backgroundColor: "#111821",
+  minHeight: 28, border: "1px solid #424b55", backgroundColor: "#11161d",
   color: "#fff", fontSize: 11, fontWeight: "bold", px: 0.75, py: 0.35,
+  borderRadius: 0.5, fontVariantNumeric: "tabular-nums",
   display: "flex", alignItems: "center", justifyContent: "space-between",
 };
 
@@ -436,8 +448,47 @@ function GhRoundAmountTable({
   betPauseDisabled,
   onBetPauseToggle,
   onBetPauseSetting,
+  lineKeepRows,
+  onLineKeepChange,
+  pickSourceProps,
 }) {
   const [detailSelection, setDetailSelection] = useState(null);
+  const [recentDrafts, setRecentDrafts] = useState({});
+  const recentDraft = recentDrafts[selectedSlotNo];
+  const pickSourceController = useGhSlotPickSource(pickSourceProps);
+  const savedPickup = pickSourceController.settings?.pickup;
+  const recentMode = recentDraft?.mode ?? pickSourceController.settings?.recent_mode ?? "stop";
+  const stopDraft = { ...pickSourceController.settings?.recent_stop, ...recentDraft?.stop };
+  const stopDisabled = pickSourceController.unavailable || pickSourceController.settings?.source !== "Gobhit";
+  const updateStop = (patch) => setRecentDrafts((drafts) => ({ ...drafts,
+    [selectedSlotNo]: { ...drafts[selectedSlotNo], stop: { ...drafts[selectedSlotNo]?.stop, ...patch } },
+  }));
+  const stopRequest = { enabled: stopDraft.enabled === true, recent_rounds: Number(stopDraft.recent_rounds),
+    losses: Number(stopDraft.losses), count: Number(stopDraft.recent_rounds) };
+  const stopValid = [stopRequest.recent_rounds, stopRequest.losses]
+    .every((value) => Number.isInteger(value) && value >= 1 && value <= 80)
+    && stopRequest.losses <= stopRequest.recent_rounds;
+  const saveStop = async () => {
+    if (stopValid && await pickSourceController.save({ action: "recent_stop", recent_stop: stopRequest })) {
+      setRecentDrafts((drafts) => ({ ...drafts, [selectedSlotNo]: undefined }));
+    }
+  };
+  const pickupDraft = { ...savedPickup, ...recentDraft?.pickup };
+  const updateRecentDraft = (patch) => {
+    setRecentDrafts((drafts) => ({ ...drafts, [selectedSlotNo]: { ...drafts[selectedSlotNo], ...patch } }));
+  };
+  const updatePickup = (patch) => updateRecentDraft({ pickup: { ...recentDraft?.pickup, ...patch } });
+  const pickupRequest = {
+    enabled: pickupDraft.enabled === true, source: pickupDraft.source,
+    recent_rounds: Number(pickupDraft.recent_rounds), losses: Number(pickupDraft.losses), count: Number(pickupDraft.count),
+  };
+  const pickupValid = pickupRequest.source && [pickupRequest.recent_rounds, pickupRequest.losses, pickupRequest.count]
+    .every((value) => Number.isInteger(value) && value >= 1 && value <= 80) && pickupRequest.losses <= pickupRequest.recent_rounds;
+  const savePickup = async () => {
+    if (pickupValid && await pickSourceController.save({ action: "pickup", pickup: pickupRequest })) {
+      setRecentDrafts((drafts) => ({ ...drafts, [selectedSlotNo]: undefined }));
+    }
+  };
   const selectedGameId = gameSlots.find((slot) => slot.slot_no === selectedSlotNo)?.game_id;
   useEffect(() => {
     setDetailSelection(null);
@@ -449,8 +500,16 @@ function GhRoundAmountTable({
     && detailSelection.slotNo === selectedSlotNo
     && detailSelection.gameId === selectedGameId
     && !slotBusy;
+  const pickView = roundState?.excel_pick_view;
+  const detailIndex = detailSelection?.index;
+  const currentRoundSelected = detailIndex === (roundState?.round_num ?? 0);
+  const detailShoeRound = pickView?.six_one_round_by_strategy_round?.[detailIndex];
+  const sixOneDetail = currentRoundSelected
+    ? pickView?.six_one_next
+    : detailShoeRound ? pickView.six_one_rounds[detailShoeRound - 1] : undefined;
   const table = roundState?.round_amount_table || {};
   const actualTable = roundState?.actual_bet_table || {};
+  const selectedBetCell = table.cells?.[detailIndex];
   const toolbarButtons = [
     {
       label: "H",
@@ -549,22 +608,17 @@ function GhRoundAmountTable({
   const pauseMode = roundState?.bet_pause?.mode || "play";
   const virtualBets = roundState?.virtual_bets;
   const virtualCurrent = virtualBets?.current || {};
-  const virtualBetTileSx = { ...betPauseTileSx, width: 145, boxSizing: "border-box" };
+  const virtualBetTileSx = { ...betPauseTileSx, flex: 1, minWidth: 0, gap: 0.5, boxSizing: "border-box" };
   const totalPnl = amountMode === "actual"
     ? Number(actualTable.server_total_pnl_p || 0)
     : Number(table.total_pnl || 0);
-  const pnlBreakdown = amountMode === "actual"
-    ? actualTable.server_pnl_breakdown_p || {}
-    : table.pnl_breakdown || { globalhit: table.total_pnl || 0 };
-  const basePnl = Number(pnlBreakdown.globalhit || 0);
   const virtualPnl = roundState?.virtual_pnl || {};
   const pnlColor = (value) => value >= 0 ? "#00e676" : "#ef5350";
-  const globalhitDirection = virtualCurrent.globalhit?.side;
-  const globalhitBetAmount = virtualCurrent.globalhit?.amount;
+  const martinZLabel = roundState?.martin_z_variant === "z2" ? "Z2" : "Z";
   const martinNetAmount = (cell) => Number(cell?.martin_net_amount || 0);
   const hasMartinZBet = (cell) => cell?.martin_z_included ?? Number(cell?.pick_martin_amount || 0) > 0;
   const isHeld = (cell) => !cell?.betPlaced
-    && Boolean(cell?.bet_unavailable_reason || cell?.failureCode === "gh_bet_paused");
+    && Boolean(cell?.bet_unavailable_reason || ["gh_bet_paused", "gh_segment_paused"].includes(cell?.failureCode));
   const cellSx = (idx) => {
     const status = roundWagerStatus(strategyCells[idx], actualCells[idx], amountMode);
     return {
@@ -587,8 +641,13 @@ function GhRoundAmountTable({
     return "#777";
   };
   return (
-    <Box sx={{ flex: "0 0 auto", display: "flex", flexDirection: "column", gap: 1.4, p: 0.5, backgroundColor: "#0d1014", borderRadius: 1 }}>
-      <Box sx={{ position: "relative", display: "flex", alignItems: "stretch", gap: 0.5, width: amountGridWidth, maxWidth: "100%" }}>
+    <Box aria-label="글로벌히트 배팅판" sx={{
+      flex: "0 0 auto", width: amountGridWidth + 13, maxWidth: "100%", boxSizing: "border-box",
+      display: "flex", flexDirection: "column", gap: "8px", pt: "5px", pb: "5px", pl: 0, pr: "11px",
+      backgroundColor: "#101318", border: "1px solid transparent", borderRadius: 0,
+      overflowX: "auto", fontVariantNumeric: "tabular-nums",
+    }}>
+      <Box sx={{ position: "relative", display: "flex", alignItems: "stretch", gap: 0.5, width: amountGridWidth }}>
         {slotBusy && (
           <Box
             role="status"
@@ -674,44 +733,53 @@ function GhRoundAmountTable({
           <span>전체 PNL</span><span>{fmt(totalPnl)}</span>
         </Box>
       </Box>
-      <Box sx={{ display: "flex", justifyContent: "flex-start", alignItems: "stretch", gap: 0.5, width: "100%", flexWrap: "wrap" }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: "152px minmax(0, 1fr) max-content 49px", gap: 1, alignItems: "center", width: amountGridWidth }}>
         <Box sx={{ display: "flex", gap: 0.5 }}>
-          <GhBetDirectionBadge side={globalhitDirection} />
+          <GhBetDirectionBadge side={virtualCurrent.martin_z?.side} />
           <Box sx={virtualBetTileSx}>
-            <span>글로벌히트 VBET</span><span>{fmt(globalhitBetAmount)}</span>
-          </Box>
-          <Box sx={{ ...virtualBetTileSx, color: pnlColor(basePnl) }}>
-            <span>글로벌히트 PNL</span><span>{fmt(basePnl)}</span>
+            <span>{martinZLabel} VBET</span><span>{fmt(virtualCurrent.martin_z?.amount)}</span>
           </Box>
         </Box>
-        {[
-          ["B", "martin_b"],
-          [roundState?.martin_z_variant === "z2" ? "Z2" : "Z", "martin_z"],
-          ["KP", "martin_kp"],
-        ].map(([label, key]) => (
-          <React.Fragment key={key}>
-            {key === "martin_z" && <Box sx={{ flexBasis: "100%", height: 0 }} />}
-            <Box sx={{ display: "flex", gap: 0.5 }}>
-              <GhBetDirectionBadge side={virtualCurrent[key]?.side} />
-              <Box sx={virtualBetTileSx}>
-                <span>{label} VBET</span><span>{fmt(virtualCurrent[key]?.amount)}</span>
-              </Box>
-              <Box sx={{ ...virtualBetTileSx, color: pnlColor(Number(virtualPnl[key] || 0)) }}>
-                <span>{label} VPnl</span><span>{fmt(virtualPnl[key])}</span>
-              </Box>
-            </Box>
-          </React.Fragment>
-        ))}
+        <GhExcelRecentControls
+          key={selectedSlotNo}
+          mode={recentMode}
+          onModeChange={(mode) => updateRecentDraft({ mode })}
+          recentRounds={(recentMode === "pickup" ? pickupDraft.recent_rounds : stopDraft.recent_rounds) ?? ""}
+          onRecentRoundsChange={(recentRounds) => recentMode === "pickup" ? updatePickup({ recent_rounds: recentRounds }) : updateStop({ recent_rounds: recentRounds })}
+          losses={(recentMode === "pickup" ? pickupDraft.losses : stopDraft.losses) ?? ""}
+          onLossesChange={(losses) => recentMode === "pickup" ? updatePickup({ losses }) : updateStop({ losses })}
+          stopEnabled={stopRequest.enabled} stopDisabled={stopDisabled}
+          onStopEnabledChange={(enabled) => updateStop({ enabled })}
+          pickupEnabled={pickupRequest.enabled} pickupDisabled={pickSourceController.unavailable}
+          onPickupEnabledChange={(enabled) => updatePickup({ enabled })}
+        />
+        <GhExcelPickupControls key={`pickup:${selectedSlotNo}`} mode={recentMode} source={pickupDraft.source ?? ""}
+          count={pickupDraft.count ?? ""} disabled={pickSourceController.unavailable} remaining={roundState?.z2_pickup?.remaining}
+          onChange={updatePickup} onSave={savePickup} saveDisabled={!pickupValid || !recentDraft?.pickup} />
+        {recentMode === "stop" ? <GhExcelSaveButton label="최근회차 정지 저장"
+          disabled={stopDisabled || !stopValid || (!recentDraft?.stop && recentDraft?.mode !== "stop")}
+          onClick={saveStop} />
+          : <Button variant="outlined" size="small" disabled sx={{ ...betPauseTileSx, minWidth: 0, minHeight: 23, p: 0, fontSize: 10 }}>픽체인지</Button>}
+        {roundState?.recent_pause?.remaining > 0 && <Box role="status" sx={{ gridColumn: "2 / -1", color: "#ffb74d", fontSize: 11 }}>
+          최근회차 조건 · {roundState.recent_pause.remaining}회 배팅쉬기
+        </Box>}
       </Box>
-      <GhBetPauseControls
-        tileSx={betPauseTileSx}
-        key={gameId}
-        mode={pauseMode}
-        settings={roundState?.bet_pause_settings}
-        disabled={betPauseDisabled}
-        onToggle={onBetPauseToggle}
-        onSave={onBetPauseSetting}
-      />
+      <Box sx={{ display: "grid", gridTemplateColumns: "152px max-content", gap: 0.5, alignItems: "center", width: amountGridWidth }}>
+        <Box sx={{ ...virtualBetTileSx, ml: "32px", color: pnlColor(Number(virtualPnl.martin_z || 0)) }}>
+          <span>{martinZLabel} VPnl</span><span>{fmt(virtualPnl.martin_z)}</span>
+        </Box>
+        <GhBetPauseControls
+          tileSx={betPauseTileSx}
+          key={gameId}
+          mode={pauseMode}
+          settings={roundState?.bet_pause_settings}
+          disabled={betPauseDisabled}
+          onToggle={onBetPauseToggle}
+          onSave={onBetPauseSetting}
+          afterEntry={<GhExcelLineControl key={selectedSlotNo} value={lineKeepRows} max={GRID_ROWS - 1} onChange={onLineKeepChange} />}
+        />
+      </Box>
+      <GhExcelPickFilters pickSourceController={pickSourceController} wildStrengths={roundState?.wild_strengths} />
       {patternDisplay ? <Box sx={{ width: amountGridWidth, maxWidth: "100%" }}><MartinBPatternBoard display={patternDisplay} /></Box> : <Box sx={{ display: "grid", gridTemplateRows: `repeat(${amountGridRowCount}, 31px)`, gridAutoFlow: "column", gridAutoColumns: "84px", gap: "2px" }}>
         {Array.from({ length: cellCount }, (_, idx) => {
           const held = isHeld(cells[idx]);
@@ -762,10 +830,13 @@ function GhRoundAmountTable({
         gameId={gameId}
         completedRounds={roundState?.round_num ?? 0}
         round={detailSelection === null ? null : detailSelection.index + 1}
-        detail={strategyCells[detailSelection?.index]?.bet_detail}
+        detail={selectedBetCell?.bet_detail}
+        pickupSource={selectedBetCell?.bet_detail?.z2_pickup_source ?? selectedBetCell?.z2_pickup_source}
         actualCell={actualCells[detailSelection?.index]}
         amountMode={amountMode}
         virtualBet={virtualBets?.rounds?.[detailSelection?.index]}
+        tn999={currentRoundSelected ? pickView?.tn999_next : pickView?.tn999_rounds?.[detailIndex]}
+        sixOne={sixOneDetail}
       />
     </Box>
   );
@@ -832,7 +903,10 @@ function GhBettingSummaryPanel({
   disabled = false,
 }) {
   const storedShoeResults = roundState?.shoe_results;
-  const normalizedResults = (
+  const pickView = roundState?.excel_pick_view;
+  const [sixOneSelection, setSixOneSelection] = useState(null);
+  const sixOneDetail = pickView?.six_one_rounds?.[sixOneSelection];
+  const shoeResults = (
     Array.isArray(storedShoeResults)
       ? storedShoeResults
       : typeof storedShoeResults === "string"
@@ -840,7 +914,8 @@ function GhBettingSummaryPanel({
         : []
   )
     .map((item) => typeof item === "string" ? item : item?.actual)
-    .filter((value) => value === "P" || value === "B");
+    .filter((value) => value === "P" || value === "B" || value === "T");
+  const normalizedResults = shoeResults.filter((value) => value !== "T");
   const counts = normalizedResults.reduce(
     (acc, value) => ({ ...acc, [value]: acc[value] + 1 }),
     { P: 0, B: 0 },
@@ -861,8 +936,8 @@ function GhBettingSummaryPanel({
       ? "rgba(244, 67, 54, 0.32)"
       : "#080a0d";
   const yukmaeBoardRows = 6;
-  const yukmaeBoardColumns = 13;
-  const markerColor = { P: "#1565d8", B: "#f44336" };
+  const yukmaeBoardColumns = Math.max(13, Math.ceil(shoeResults.length / yukmaeBoardRows));
+  const markerColor = { P: "#1565d8", B: "#f44336", T: GH_TIE_COLOR };
   const hasAutoError = shouldDisplayAutoError(autoStatus, autoError);
   const replayRoundNum = Math.max(1, Number(roundState?.round_num || 1));
   const replayCells = roundState?.actual_bet_table?.cells || [];
@@ -932,8 +1007,8 @@ function GhBettingSummaryPanel({
   ];
 
   return (
-    <Box sx={{ width: "fit-content", maxWidth: "100%", mb: 2 }}>
-      <Box sx={{ display: "flex", alignItems: "stretch", gap: 1, mb: 1 }}>
+    <Box sx={{ width: GH_CONTROL_WIDTH, maxWidth: "100%" }}>
+      <Box sx={{ display: "flex", alignItems: "stretch", gap: 1, mb: "10px", mt: "2px" }}>
         <Box sx={{ width: 135, display: "flex", flexDirection: "column", gap: 0.5 }}>
           <Box sx={{
             width: "100%",
@@ -1029,11 +1104,17 @@ function GhBettingSummaryPanel({
         </Box>
       </Box>
 
-      {/* 육매판 — P/B 결과 로드맵 (6행 × 13열) */}
+      <GhExcelStrategyTiles
+        directions={pickView?.tn999_next?.directions}
+        sixOnePick={pickView?.six_one_next?.pick}
+        strategyStreaks={pickView?.strategy_streaks}
+      />
+      {/* 육매판 — 타이를 포함한 슈 결과 */}
       <Box sx={{
         width: "fit-content",
+        maxWidth: "100%",
         p: 1.25,
-        borderRadius: 4,
+        borderRadius: "18px",
         backgroundColor: "#fff",
         overflowX: "auto",
       }}>
@@ -1047,7 +1128,8 @@ function GhBettingSummaryPanel({
           width: "fit-content",
         }}>
           {Array.from({ length: yukmaeBoardColumns * yukmaeBoardRows }, (_, idx) => {
-            const value = normalizedResults[idx];
+            const value = shoeResults[idx];
+            const hasEvidence = Boolean(pickView?.six_one_rounds?.[idx]);
             return (
               <Box
                 key={idx}
@@ -1062,9 +1144,16 @@ function GhBettingSummaryPanel({
                 }}
               >
                 {value && (
-                  <Box sx={{
+                  <Box component={hasEvidence ? "button" : "span"}
+                    type={hasEvidence ? "button" : undefined}
+                    aria-label={hasEvidence ? `육매 ${idx + 1}회차 61H 상세` : undefined}
+                    onClick={hasEvidence ? () => setSixOneSelection(idx) : undefined}
+                    sx={{
                     width: 23,
                     height: 23,
+                    p: 0,
+                    border: 0,
+                    cursor: hasEvidence ? "pointer" : undefined,
                     borderRadius: "50%",
                     backgroundColor: markerColor[value],
                     color: "#fff",
@@ -1082,6 +1171,11 @@ function GhBettingSummaryPanel({
           })}
         </Box>
       </Box>
+      <Dialog open={Boolean(sixOneDetail)} onClose={() => setSixOneSelection(null)} fullWidth maxWidth="xs">
+        <DialogTitle>육매 {sixOneDetail?.shoe_round}회차 상세</DialogTitle>
+        <DialogContent dividers><GhSixOneEvidence evidence={sixOneDetail} /></DialogContent>
+        <DialogActions><Button onClick={() => setSixOneSelection(null)}>닫기</Button></DialogActions>
+      </Dialog>
     </Box>
   );
 }
@@ -1148,6 +1242,25 @@ export default function GhUserGamePage() {
   const [autoTotalRisk, setAutoTotalRisk] = useState({});
   const autoTotalVersionRef = useRef(0);
   const [selectedSlotNo, setSelectedSlotNo] = useState(1);
+  const [lineKeepBySlot, setLineKeepBySlot] = useState({});
+  const lineKeepKey = `${LINE_KEEP_STORAGE_PREFIX}:${user?.pickhand_id || user?.username || ""}:${selectedSlotNo}`;
+  let lineKeepRows = lineKeepBySlot[lineKeepKey] ?? DEFAULT_LINE_KEEP_ROWS;
+  if (lineKeepBySlot[lineKeepKey] == null) {
+    try {
+      const stored = Number(sessionStorage.getItem(lineKeepKey));
+      if (Number.isInteger(stored) && stored >= 1 && stored < GRID_ROWS) lineKeepRows = stored;
+    } catch {
+      // The on-screen setting still works when browser storage is unavailable.
+    }
+  }
+  const changeLineKeepRows = (rows) => {
+    setLineKeepBySlot((slots) => ({ ...slots, [lineKeepKey]: rows }));
+    try {
+      sessionStorage.setItem(lineKeepKey, String(rows));
+    } catch {
+      // Keep the current on-screen value if the browser blocks storage.
+    }
+  };
   const [slotBusy, setSlotBusy] = useState(false);
   const slotBusyRef = useRef(false);
   const [showEndConfirm, setShowEndConfirm] = useState(false);
@@ -2508,8 +2621,11 @@ export default function GhUserGamePage() {
           : "종료할 게임 슬롯이 없습니다";
 
   return (
-    <Box sx={{ p: isMobile ? 0.5 : 2 }}>
-      <Box sx={{ mb: 1, display: "flex", alignItems: "center", gap: 1 }}>
+    <Box sx={{
+      p: isMobile ? 0.75 : 1.5, color: "#edf1f5", backgroundColor: "#000",
+      minHeight: "100%", fontVariantNumeric: "tabular-nums",
+    }}>
+      <Box sx={{ width: GH_FRONT_WIDTH, maxWidth: "100%", mb: 1.25, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
         <span style={{ fontSize: 14, fontWeight: "bold", color: "#fff" }}>Globalhit</span>
         {gameId && <span style={{ fontSize: 11, color: "#888" }}>#{gameId}</span>}
         {replay.active && (
@@ -2538,8 +2654,8 @@ export default function GhUserGamePage() {
       {showAutoOnly ? (
         <Box role="status" aria-live="polite" sx={{
           minHeight: isMobile ? 102 : 162, mb: 2, px: 2, py: 1,
-          // 왼쪽 조작부 372 + 사이 간격 8 + 배팅판 안쪽 여백 4 + 배팅표 686 + 끝선 보정 15.
-          width: 1085,
+          // 왼쪽 조작부와 오른쪽 배팅판의 전체 폭에 맞춘다.
+          width: GH_FRONT_WIDTH, maxWidth: "100%",
           border: "1px solid #87ceeb", boxSizing: "border-box",
           display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2,
           textAlign: "center", backgroundColor: "background.paper",
@@ -2558,6 +2674,7 @@ export default function GhUserGamePage() {
           </>}
         </Box>
       ) : (
+      <Box sx={{ maxWidth: "100%", overflowX: "auto", mb: "15px" }}>
       <Box
         role="img"
         aria-label="글로벌히트 빅로드"
@@ -2565,13 +2682,13 @@ export default function GhUserGamePage() {
           display: "grid",
           gridTemplateColumns: `repeat(${GRID_COLS}, ${isMobile ? 16 : 26}px)`,
           gridTemplateRows: `repeat(${GRID_ROWS}, ${isMobile ? 16 : 26}px)`,
-          gap: "1px", mb: 2, backgroundColor: "#616161",
+          gap: "1px", backgroundColor: "#42474c",
           border: "1px solid #616161", width: "fit-content",
         }}
       >
         {grid.map((row, rowIndex) =>
           row.map((cell, colIndex) => {
-            const isMiddleRow = rowIndex === 3;
+            const showLine = rowIndex === lineKeepRows;
             const virtualBet = cell && virtualOnlyWager(
               virtualBetRounds[cell.idx], roundAmountCells[cell.idx], actualBetCells[cell.idx], amountViewMode,
             );
@@ -2588,8 +2705,8 @@ export default function GhUserGamePage() {
                 key={`${rowIndex}-${colIndex}`}
                 sx={{
                   display: "flex", alignItems: "center", justifyContent: "center",
-                  backgroundColor: cell ? (CELL_BG[cell.status] || "background.default") : "background.default",
-                  ...(isMiddleRow && { borderTop: "2px solid #87ceeb" }),
+                  backgroundColor: cell ? (CELL_BG[cell.status] || "#000") : "#000",
+                  ...(showLine && { borderTop: "2px solid #87ceeb" }),
                   position: "relative",
                 }}
               >
@@ -2615,13 +2732,11 @@ export default function GhUserGamePage() {
           })
         )}
       </Box>
+      </Box>
 
       )}
 
-      {/* ===== 새 레이아웃 (자리만, 정적 HTML — 기능 미연결) =====
-           [ 1 ][ 2 ]
-           [   3   ]
-      */}
+      {/* 앞판: 왼쪽 조작부 / 오른쪽 배팅판 */}
       {(() => {
         // 3번: S1/S2/S3 78셀 그리드 (39열 × 2행 = 78셀, 1~39 / 40~78)
         const COLS = 39;
@@ -2643,17 +2758,17 @@ export default function GhUserGamePage() {
         return (
           <>
           {/* 1|2 row */}
-          <Box sx={{ display: "flex", flexDirection: "row", gap: 1, alignItems: "flex-start", mb: 2 }}>
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: `${GH_FRONT_COLUMN_GAP}px`, alignItems: "flex-start", width: GH_FRONT_WIDTH, maxWidth: "100%", mb: 1.5 }}>
 
-          <Box sx={{ flex: "0 0 auto", display: "flex", flexDirection: "column", gap: 1 }}>
-          {/* ===== 1: 배팅부 (구 디자인 스타일에 맞춰 정적 자리만) ===== */}
+          <Box aria-label="글로벌히트 조작부" sx={{ width: GH_CONTROL_WIDTH, maxWidth: "100%", overflowX: { xs: "auto", lg: "visible" }, flex: "0 0 auto", display: "flex", flexDirection: "column", gap: "10px" }}>
+          {/* 배팅 조작 및 결과 입력 */}
           {(() => {
             // 구 디자인 토큰
             const tagSx = (bg) => ({ borderRadius: 1, px: 0.5, py: 0, backgroundColor: bg, display: "flex", alignItems: "center", justifyContent: "center", minWidth: 44, height: 20 });
-            const fieldSx = { border: "1px solid rgba(255,255,255,0.3)", borderRadius: 1, px: 1, py: 0.2, minWidth: 102, height: 24, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 0.5 };
+            const fieldSx = { border: "1px solid #424b55", borderRadius: 0.5, backgroundColor: "#0b0f14", px: 1, py: 0.2, minWidth: 102, height: 24, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 0.5 };
             const turnBoxSx = { width: 40, height: 40, border: "2px solid rgba(255,255,255,0.3)", borderRadius: 1, backgroundColor: "#333", display: "flex", alignItems: "center", justifyContent: "center" };
             const pbBtnSx = (bg) => ({
-              width: 48, height: 48, borderRadius: 2, backgroundColor: bg,
+              width: 48, height: 48, borderRadius: "7px", backgroundColor: bg,
               display: "flex", alignItems: "center", justifyContent: "center",
               color: "#fff", fontSize: 24, fontWeight: "bold",
               cursor: inputLocked ? "not-allowed" : "pointer",
@@ -2679,7 +2794,8 @@ export default function GhUserGamePage() {
             });
 
             return (
-              <Box sx={{ flex: "0 0 auto", display: "flex", flexDirection: "column", gap: 1, px: 0, py: 0.5 }}>
+              <>
+              <Box sx={{ width: GH_CONTROL_WIDTH, flex: "0 0 auto", display: "flex", flexDirection: "column", gap: "8px", pt: "4px" }}>
                 {/* 행1: 오토 슬롯 PNL 합계 + (마틴Z 또는 크루즈) */}
                 <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
                   <GhAutoTotalControl total={autoPnlTotal} goal={autoTotalGoal} risk={autoTotalRisk} betCap={roundState?.auto_final_bet_cap_amount}
@@ -2790,48 +2906,12 @@ export default function GhUserGamePage() {
                       </React.Fragment>
                     );
                   })()}
-                  {(() => {
-                    const enabled = !!labouchere?.enabled && !!gameId;
-                    return (
-                      <Box
-                        role={enabled ? "button" : undefined}
-                        tabIndex={enabled ? 0 : undefined}
-                        title={enabled ? "전체 라보쉐르 시퀀스 보기" : "라보쉐르 비활성"}
-                        onClick={enabled ? () => setLabSeqOpen(true) : undefined}
-                        onKeyDown={enabled ? (event) => {
-                          if (event.key === "Enter" || event.key === " ") setLabSeqOpen(true);
-                        } : undefined}
-                        sx={{
-                          ...compactBtnSx("#8e24aa"),
-                          cursor: enabled ? "pointer" : "not-allowed",
-                          opacity: enabled ? 1 : 0.4,
-                        }}
-                      >
-                        ≡{labouchereSequence.length}
-                      </Box>
-                    );
-                  })()}
-                  {(() => {
-                    const jBase = roundState?.j_summary || {};
-                    const total = Number(jBase.total || 0);
-                    const hit = Number(jBase.hit || 0);
-                    const rate = total > 0 ? hit / total : null;
-                    const blink = rate !== null && rate >= 0.6;
-                    return (
-                      <Box
-                        title={rate === null ? "J 승률: 기록 없음" : `J 승률: ${(rate * 100).toFixed(1)}% (${hit}/${total})`}
-                        sx={{
-                          ...compactBtnSx("#707781"),
-                          ...(blink ? {
-                            animation: "jBlink 0.8s infinite",
-                            "@keyframes jBlink": { "0%, 100%": { opacity: 1 }, "50%": { opacity: 0.3 } },
-                          } : {}),
-                        }}
-                      >
-                        J
-                      </Box>
-                    );
-                  })()}
+                  <Box title="최고손실 표시 미리보기" sx={{ position: "relative", width: 88, flexShrink: 0 }}>
+                    <Box sx={{ position: "absolute", bottom: "calc(100% + 2px)", left: 0, px: 0.5, backgroundColor: "#1565c0", color: "#fff", borderRadius: "3px", fontSize: 10, whiteSpace: "nowrap" }}>
+                      최고손실
+                    </Box>
+                    <Box sx={{ ...fieldSx, minWidth: 0, px: 0.5, color: "#888", fontSize: 11 }}>—</Box>
+                  </Box>
                   <Box
                     role={canToggleAmountView ? "button" : undefined}
                     tabIndex={canToggleAmountView ? 0 : undefined}
@@ -2876,12 +2956,12 @@ export default function GhUserGamePage() {
 
                 {/* 결과 입력 직전의 실배팅 계획 */}
                 {(() => {
-                  const itemSx = { width: 120, display: "flex", alignItems: "center", gap: "4px" };
+                  const itemSx = { width: 90, display: "flex", alignItems: "center", gap: "4px" };
                   const conditionRowSx = {
                     width: 372,
                     display: "grid",
-                    gridTemplateColumns: "repeat(3, 120px)",
-                    columnGap: "6px",
+                    gridTemplateColumns: "232px 90px",
+                    columnGap: "22px",
                   };
                   const compactTagSx = (color) => ({
                     ...tagSx(color),
@@ -2891,8 +2971,8 @@ export default function GhUserGamePage() {
                   });
                   const compactFieldSx = {
                     ...fieldSx,
-                    width: 72,
-                    minWidth: 72,
+                    width: 42,
+                    minWidth: 42,
                     px: 0.3,
                     gap: 0.25,
                     boxSizing: "border-box",
@@ -2939,17 +3019,35 @@ export default function GhUserGamePage() {
                     </Box>
                   );
 
+                  const [martinB, martinKp, bet] = martinItems;
                   return (
                     <Box sx={conditionRowSx}>
-                      {martinItems.map(renderMartinItem)}
+                      <GhSupportNotice compact key={`${user?.username}:${user?.impersonator?.username || ""}`} isAdmin={Boolean(supportAdminUsername(user))} />
+                      {renderMartinItem(bet)}
+                      {(martinB.active || martinKp.active || martinB.amount > 0 || martinKp.amount > 0) && (
+                        <Box sx={{ display: "flex", gap: 0.75, gridColumn: "1 / -1", mt: 0.5 }}>
+                          {renderMartinItem(martinB)}
+                          {renderMartinItem(martinKp)}
+                        </Box>
+                      )}
                     </Box>
                   );
                 })()}
 
                 {/* 행2: 회차 + P/B 결과 입력 + 횟수 + del + 픽 */}
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                  <Box sx={turnBoxSx}>
-                    <Typography variant="body2" sx={{ fontWeight: "bold", fontSize: 16 }}>{currentTurn}</Typography>
+                <Box sx={{ display: "grid", gridTemplateColumns: "40px 48px 38px 48px 38px 50px 48px", alignItems: "center", gap: "8px" }}>
+                  <Box component="button" type="button" disabled={!gameId || inputLocked}
+                    aria-label={`${currentTurn}회차 타이 결과 입력`}
+                    title={autoResultInputLocked ? "오토를 먼저 정지해주세요." : "타이 결과 입력"}
+                    onClick={() => handleInput("T")}
+                    sx={{
+                      ...turnBoxSx, backgroundColor: GH_TIE_COLOR, color: "#fff", boxSizing: "border-box",
+                      p: 0, fontSize: 16, fontWeight: 700, cursor: "pointer",
+                      "&:hover:not(:disabled)": { filter: "brightness(1.12)" },
+                      "&:focus-visible": { outline: "2px solid #fff", outlineOffset: 2 },
+                      "&:disabled": { opacity: 0.4, cursor: "not-allowed" },
+                    }}>
+                    {currentTurn}
                   </Box>
                   {(() => {
                     const pCount = results.filter((r) => r.value === "P").length;
@@ -2991,9 +3089,8 @@ export default function GhUserGamePage() {
                 </Box>
 
               </Box>
-            );
-          })()}
           <GhBettingSummaryPanel
+            key={`${selectedSlotNo}:${gameId ?? "empty"}`}
             roundState={roundState}
             selectedMode={autoPlayMode}
             keepCount={keepCount}
@@ -3004,7 +3101,9 @@ export default function GhUserGamePage() {
             replayActive={replay.active}
             disabled={slotBusy || !gameId || legacyRestoreBlocked || replay.active}
           />
-          <GhSupportNotice key={`${user?.username}:${user?.impersonator?.username || ""}`} isAdmin={Boolean(supportAdminUsername(user))} />
+              </>
+            );
+          })()}
           </Box>
 
           <GhRoundAmountTable
@@ -3041,6 +3140,18 @@ export default function GhUserGamePage() {
             betPauseDisabled={!gameId || replay.active || slotBusy || betPauseBusy || legacyRestoreBlocked}
             onBetPauseToggle={updateBetPause}
             onBetPauseSetting={updateBetPauseSetting}
+            lineKeepRows={lineKeepRows}
+            onLineKeepChange={changeLineKeepRows}
+            pickSourceProps={{
+              slotNo: selectedSlotNo,
+              gameId,
+              gameStatus: selectedGameSlot?.game_status,
+              roundCount: results.length,
+              autoRunning: autoStatus.running || selectedGameSlot?.auto_running,
+              disabled: slotBusy || replay.active || processing,
+              onError: setRejectMsg,
+              onSaved: () => gameId ? restoreGame(gameId) : undefined,
+            }}
           />
 
           </Box>
@@ -3111,6 +3222,7 @@ export default function GhUserGamePage() {
           </Box>
 
           {isAdmin && <GhLossStopStatus roundState={roundState} autoStatus={autoStatus} />}
+          {!replay.active && user && <GhFrontMartinSettings key={user.id ?? user.username} segmentHold={roundState?.gh_segment_pause_state} />}
 
           {isAdmin && roundStateLower && (
             <>

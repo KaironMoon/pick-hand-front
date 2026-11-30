@@ -1,12 +1,12 @@
 import { Box, Button, Checkbox, Tooltip } from "@mui/material";
 
-export default function GhBetPauseControls({ mode, settings, disabled, onToggle, onSave, tileSx }) {
+export default function GhBetPauseControls({ mode, settings, disabled, onToggle, onSave, tileSx, afterEntry }) {
   const playing = mode === "play";
   const standard = (settings?.bet_control_mode || "standard") === "standard";
   const controlsDisabled = disabled || !standard;
   const settingsDisabled = controlsDisabled || mode === "manual_stop";
   const entryWins = settings?.bet_entry_wins ?? 2;
-  const compactTileSx = { ...tileSx, minHeight: 23, fontSize: 10, px: 0.5, py: 0.25, gap: 0.5, flexShrink: 0 };
+  const compactTileSx = { ...tileSx, minHeight: 23, fontSize: 10, px: 0.4, py: 0.125, gap: 0.375, flexShrink: 0 };
   const checkboxSx = { p: 0.25, "& .MuiSvgIcon-root": { fontSize: 18 } };
 
   const countInput = (key, saved, min, inputDisabled, label) => (
@@ -28,7 +28,7 @@ export default function GhBetPauseControls({ mode, settings, disabled, onToggle,
   );
 
   return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 0.375, flexWrap: "nowrap", whiteSpace: "nowrap", width: "100%", minWidth: 0, boxSizing: "border-box", pl: 4, overflowX: "auto" }}>
+    <Box sx={{ display: "flex", alignItems: "center", gap: 0.375, whiteSpace: "nowrap", minHeight: 27 }}>
       <Tooltip title="BET PLAY/STOP · 연패 STOP · 연승 START 활성화">
         <span>
           <Checkbox size="small" checked={standard} disabled={disabled} sx={checkboxSx}
@@ -39,7 +39,7 @@ export default function GhBetPauseControls({ mode, settings, disabled, onToggle,
       <Button variant="outlined" size="small" disabled={controlsDisabled}
         aria-label={playing ? "실배팅 중지" : "실배팅 재개"} aria-pressed={!playing}
         onClick={() => onToggle(playing ? "manual_stop" : "play")}
-        sx={{ ...compactTileSx, minWidth: 70, justifyContent: "center", color: playing ? "#00e676" : "#ffd54f" }}>
+        sx={{ ...compactTileSx, minWidth: 64, justifyContent: "center", color: playing ? "#00e676" : "#ffd54f" }}>
         {playing ? "BET PLAY" : "BET STOP"}
       </Button>
       {[
@@ -62,9 +62,7 @@ export default function GhBetPauseControls({ mode, settings, disabled, onToggle,
         {countInput("bet_entry_wins", entryWins, 2, disabled || standard, "배팅 진입 연승 횟수")}
         <span>연승 시 배팅</span>
       </Box>
-      <Button variant="outlined" size="small" disabled sx={{ ...compactTileSx, minWidth: 58, justifyContent: "center" }}>
-        픽체인지
-      </Button>
+      {afterEntry}
     </Box>
   );
 }

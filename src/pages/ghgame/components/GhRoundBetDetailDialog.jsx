@@ -2,9 +2,16 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typogra
 import { useEffect, useState } from "react";
 import { GH_GAMES_API } from "@/constants/api-url";
 import apiCaller from "@/services/api-caller";
+import { GhSixOneEvidence, GhTn999Evidence } from "./GhExcelPickEvidence";
 
 const formatP = (value) => value == null || value === "N/A" ? "—" : `${Number(value).toFixed(1)}P`;
 const sequenceText = (values) => Array.isArray(values) ? values.join(" ") : "—";
+const cycleWaitReason = {
+  cycle_disabled: "배팅 주기 꺼짐", searching: "성립한 패턴 없음", wait_for_line_change: "P/B 줄 전환 대기",
+  block_hit: "이미 적중 · 남은 판 대기", preparation: "첫 6판 결과 수집", reference_tie: "기준판 타이",
+  pattern_tie: "T 후보의 첫 픽이 동률 · 대기",
+  no_amount: "설정된 배팅액 없음", unsupported_amount_method: "현재 배팅 방식 미지원", amount_end_round: "배팅 마감 회차 도달",
+};
 const sideText = (value) => value === "P" ? "Player (P)" : value === "B" ? "Banker (B)" : "배팅 없음";
 
 function wagerText({ side, amount, status, actual, wager_state: state }) {
@@ -13,6 +20,30 @@ function wagerText({ side, amount, status, actual, wager_state: state }) {
   if (!(Number(amount) > 0)) return "배팅 없음";
   const result = status === "hit" ? "승" : status === "miss" ? "패" : actual === "T" ? "타이" : null;
   return [sideText(side), formatP(amount), result].filter(Boolean).join(" · ");
+}
+
+function TCyclePatternEvidence({ evidence }) {
+  const references = evidence.references ?? [evidence];
+  return (
+    <Box sx={{ my: 1 }}>
+      <Typography variant="body2" fontWeight={700}>T 패턴 일치 근거</Typography>
+      <Typography variant="body2">
+        현재 패턴 · {evidence.pattern_range.join("~")}회차 {evidence.pattern}
+      </Typography>
+      {references.map((reference) => (
+        <Box key={reference.match_range[0]} sx={{ mt: 0.5 }}>
+          <Typography variant="body2">
+            {evidence.reverse ? "반대 일치" : "정방향 일치"} · {reference.match_range.join("~")}회차 {evidence.match}
+            {reference.selected && " · 채택"}
+          </Typography>
+          <Typography variant="body2">
+            참조 결과 · {reference.reference_range.join("~")}회차 {reference.reference_results.join("-")}
+            {reference.sequence?.length > 0 && ` → 후보 픽 ${reference.sequence.join("-")}`}
+          </Typography>
+        </Box>
+      ))}
+    </Box>
+  );
 }
 
 function LabouchereSequences({ entries, loading, error }) {
@@ -185,7 +216,7 @@ function BetBreakdown({ title, detail }) {
   );
 }
 
-export default function GhRoundBetDetailDialog({ open, onClose, gameId, completedRounds, round, detail, actualCell, amountMode, virtualBet }) {
+export default function GhRoundBetDetailDialog({ open, onClose, gameId, completedRounds, round, detail, pickupSource, actualCell, amountMode, virtualBet, tn999, sixOne }) {
   const [labouchere, setLabouchere] = useState(null);
   const canLoad = open && gameId && round && detail && round <= completedRounds + 1;
   const lookupKey = canLoad ? `${gameId}-${round}-${detail.actual ?? ""}` : null;
@@ -206,10 +237,14 @@ export default function GhRoundBetDetailDialog({ open, onClose, gameId, complete
   const virtualDetail = sequenceResult?.data?.virtual_detail;
   const virtualWager = virtualDetail ?? virtualBet;
   const z2Rate = detail?.martin_z2_win_rate;
+  const cycle = detail?.pick_cycle;
+  const sixOneOnly = cycle?.mode === "61-H";
   const hasOrderRecord = Boolean(actualCell?.external_game_id || actualCell?.bet_placed || actualCell?.failure_code);
   const showOrder = hasOrderRecord || amountMode === "actual";
   const placed = Boolean(actualCell?.bet_placed);
-  const held = !placed && (detail?.wager_state === "held" || detail?.bet_unavailable_reason || actualCell?.failure_code === "gh_bet_paused");
+  const segmentHeld = [detail?.bet_unavailable_reason, actualCell?.failure_code].includes("gh_segment_paused");
+  const recentHeld = [detail?.bet_unavailable_reason, actualCell?.failure_code].includes("gh_recent_paused");
+  const held = !placed && (detail?.wager_state === "held" || detail?.bet_unavailable_reason || segmentHeld || recentHeld || actualCell?.failure_code === "gh_bet_paused");
   const realWager = held ? { wager_state: "held", pnl: 0 } : showOrder ? {
     side: placed ? actualCell.bet_side : null,
     amount: placed ? actualCell.bet_amount_p : 0,
@@ -221,6 +256,20 @@ export default function GhRoundBetDetailDialog({ open, onClose, gameId, complete
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="md" aria-labelledby="gh-round-bet-detail-title">
       <DialogTitle id="gh-round-bet-detail-title">{round}회차 배팅 상세</DialogTitle>
       <DialogContent dividers>
+        {(cycle || pickupSource) && <Box sx={{ mb: 2 }}>
+          <Typography variant="subtitle1" fontWeight={700}>적용 배팅 주기</Typography>
+          <Typography variant="body2">
+            {[cycle?.source ?? "Gobhit", cycle?.mode, cycle?.strategy, cycle?.turns && `${cycle.turn ?? 0}/${cycle.turns}턴`, cycle?.step && `${cycle.step}단계`, cycle?.direction && `픽 ${cycle.direction}`].filter(Boolean).join(" · ")}
+          </Typography>
+          {pickupSource && <Typography variant="body2">픽받기 · {pickupSource}</Typography>}
+          {cycle?.reason && <Typography variant="body2">{cycleWaitReason[cycle.reason]}</Typography>}
+          {cycle?.turn && cycle.turns && <Typography variant="body2">현재 턴 포함 {cycle.turns - cycle.turn + 1}턴 남음</Typography>}
+          {detail?.t_pattern_evidence && <TCyclePatternEvidence evidence={detail.t_pattern_evidence} />}
+          {cycle?.sequence?.length > 0 && <Typography variant="body2">정해진 픽 · {cycle.sequence.join("-")}</Typography>}
+          {cycle?.evidence?.axes?.map(([start, end], index) => <Typography key={start} variant="body2">축 {index + 1} · {start === end ? start : `${start}~${end}`}회차</Typography>)}
+        </Box>}
+        {tn999 && !sixOneOnly && <Box sx={{ mb: 2 }}><GhTn999Evidence calculation={tn999} nextRound={round + Number(round <= completedRounds)} /></Box>}
+        {sixOne && <Box sx={{ mb: 2 }}><GhSixOneEvidence evidence={sixOne} /></Box>}
         {!detail ? (
           <Typography color="text.secondary">이 회차의 상세 배팅 기록이 없습니다.</Typography>
         ) : (
@@ -229,6 +278,8 @@ export default function GhRoundBetDetailDialog({ open, onClose, gameId, complete
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 실제 결과: {detail.actual || "미입력"}
               </Typography>
+              {recentHeld && <Typography variant="body2" sx={{ mb: 1 }}>최근회차 조건 배팅쉬기</Typography>}
+              {segmentHeld && <Typography variant="body2" sx={{ mb: 1 }}>구간 배팅쉬기 · RE 승패는 집계</Typography>}
               {z2Rate && (
                 <Typography variant="body2" sx={{ mb: 1 }}>
                   마틴Z2 배팅 전 승률 · {z2Rate.win_rate_total}전 {z2Rate.win_rate_wins}승 {z2Rate.win_rate_losses}패 ({z2Rate.win_rate == null ? "—" : `${z2Rate.win_rate}%`})

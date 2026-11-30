@@ -203,3 +203,9 @@ test("monitoring bet skips are not displayed as betting failures", () => {
   assert.equal(shouldDisplayBetFailure("no_pick_at_betsopen"), true);
   assert.equal(shouldDisplayBetFailure(null), false);
 });
+
+
+test("recent loss rests are deliberate skips while casino failures remain errors", () => {
+  assert.equal(shouldDisplayBetFailure("gh_recent_paused"), false);
+  assert.equal(shouldDisplayBetFailure("bet_failed"), true);
+});
