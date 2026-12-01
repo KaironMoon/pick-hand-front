@@ -17,7 +17,7 @@ import { GhSixOneEvidence } from "./components/GhExcelPickEvidence";
 import { finalBetCapSummary, martinZRateSummary, martinZPatternPrioritySummary } from "./components/AutoRiskSettings";
 import GhAutoTotalControl from "./components/GhAutoTotalControl";
 import GhSupportNotice from "./components/GhSupportNotice";
-import { GhExcelLineControl, GhExcelPickFilters, GhExcelPickupControls, GhExcelRecentControls, GhExcelSaveButton, GhExcelStrategyTiles } from "./components/GhExcelFrontPreview";
+import { GhExcelLineControl, GhExcelPickFilters, GhExcelPickupControls, GhExcelRecentControls, GhExcelStrategyTiles } from "./components/GhExcelFrontPreview";
 import { useGhSlotPickSource } from "./components/GhSlotPickSource";
 import GhFrontMartinSettings from "./components/GhFrontMartinSettings";
 import { ghEntrySlot, updateGhGameSearchParams } from "./slot-navigation.js";
@@ -91,7 +91,6 @@ const getShoeResultCount = (data) => {
 const GRID_ROWS = 6;
 const GRID_COLS = 40;
 const DEFAULT_LINE_KEEP_ROWS = 3;
-const LINE_KEEP_STORAGE_PREFIX = "gh-line-keep";
 const GH_FRONT_WIDTH = 1082;
 const GH_FRONT_COLUMN_GAP = 11;
 const GH_CONTROL_WIDTH = 372;
@@ -450,44 +449,65 @@ function GhRoundAmountTable({
   onBetPauseSetting,
   lineKeepRows,
   onLineKeepChange,
-  pickSourceProps,
+  pickSourceController,
+  replaying,
+  onError,
 }) {
   const [detailSelection, setDetailSelection] = useState(null);
   const [recentDrafts, setRecentDrafts] = useState({});
   const recentDraft = recentDrafts[selectedSlotNo];
-  const pickSourceController = useGhSlotPickSource(pickSourceProps);
+  const savedStop = pickSourceController.settings?.recent_stop;
   const savedPickup = pickSourceController.settings?.pickup;
-  const recentMode = recentDraft?.mode ?? pickSourceController.settings?.recent_mode ?? "stop";
-  const stopDraft = { ...pickSourceController.settings?.recent_stop, ...recentDraft?.stop };
-  const stopDisabled = pickSourceController.unavailable || pickSourceController.settings?.source !== "Gobhit";
-  const updateStop = (patch) => setRecentDrafts((drafts) => ({ ...drafts,
-    [selectedSlotNo]: { ...drafts[selectedSlotNo], stop: { ...drafts[selectedSlotNo]?.stop, ...patch } },
-  }));
-  const stopRequest = { enabled: stopDraft.enabled === true, recent_rounds: Number(stopDraft.recent_rounds),
-    losses: Number(stopDraft.losses), count: Number(stopDraft.recent_rounds) };
-  const stopValid = [stopRequest.recent_rounds, stopRequest.losses]
-    .every((value) => Number.isInteger(value) && value >= 1 && value <= 80)
-    && stopRequest.losses <= stopRequest.recent_rounds;
-  const saveStop = async () => {
-    if (stopValid && await pickSourceController.save({ action: "recent_stop", recent_stop: stopRequest })) {
-      setRecentDrafts((drafts) => ({ ...drafts, [selectedSlotNo]: undefined }));
+  const savedMode = pickSourceController.settings?.recent_mode ?? "stop";
+  const savedCondition = savedMode === "pickup" ? savedPickup : savedStop;
+  const recentEnabled = savedCondition?.enabled === true;
+  const editingDraft = replaying ? undefined : recentDraft;
+  const recentMode = editingDraft?.mode ?? savedMode;
+  const stopDraft = { ...savedStop, ...editingDraft?.stop };
+  const pickupDraft = { ...savedPickup, ...editingDraft?.pickup };
+  const activeDraft = recentMode === "pickup" ? pickupDraft : stopDraft;
+  const recentDisabled = pickSourceController.recentUnavailable;
+  const enableDisabled = recentDisabled || (!recentEnabled && recentMode === "stop"
+    && pickSourceController.settings?.source !== "Gobhit");
+  const updateCondition = (mode, patch) => setRecentDrafts((drafts) => {
+    const slot = drafts[selectedSlotNo];
+    return { ...drafts, [selectedSlotNo]: { ...slot, [mode]: { ...slot?.[mode], ...patch } } };
+  });
+  const saveRecent = async (mode, enabled, patch = {}, allowIncomplete = false) => {
+    const isPickup = mode === "pickup";
+    const draft = { ...(isPickup ? pickupDraft : stopDraft), ...patch };
+    const saved = isPickup ? savedPickup : savedStop;
+    const values = {
+      recent_rounds: Number(draft.recent_rounds), losses: Number(draft.losses), count: Number(draft.count),
+      ...(isPickup ? { source: draft.source } : {}),
+    };
+    const valid = [values.recent_rounds, values.losses, values.count]
+      .every((value) => Number.isInteger(value) && value >= 1 && value <= 80)
+      && values.losses <= values.recent_rounds && (!isPickup || Boolean(values.source));
+    if (enabled && !valid) {
+      if (allowIncomplete) return false;
+      onError("최근회차, 패배 횟수, " + (isPickup ? "픽받기 횟수" : "정지 횟수")
+        + "는 1~80이고 패배 횟수는 최근회차 이하여야 합니다." + (isPickup ? " 받을 픽도 선택해 주세요." : ""));
+      return false;
+    }
+    if (enabled && recentEnabled && savedMode === mode && Object.keys(values).every((key) => values[key] === saved?.[key])) return true;
+    const action = isPickup ? "pickup" : "recent_stop";
+    if (!await pickSourceController.save({ action, [action]: { ...(valid ? values : saved), enabled } })) return false;
+    setRecentDrafts((drafts) => ({ ...drafts,
+      [selectedSlotNo]: { ...drafts[selectedSlotNo], mode, [mode]: undefined },
+    }));
+    return true;
+  };
+  const finishNumber = (event) => {
+    if (recentEnabled && !recentDisabled && !event.relatedTarget?.closest("[data-recent-action]")) {
+      saveRecent(recentMode, true, {}, recentMode !== savedMode);
     }
   };
-  const pickupDraft = { ...savedPickup, ...recentDraft?.pickup };
-  const updateRecentDraft = (patch) => {
-    setRecentDrafts((drafts) => ({ ...drafts, [selectedSlotNo]: { ...drafts[selectedSlotNo], ...patch } }));
-  };
-  const updatePickup = (patch) => updateRecentDraft({ pickup: { ...recentDraft?.pickup, ...patch } });
-  const pickupRequest = {
-    enabled: pickupDraft.enabled === true, source: pickupDraft.source,
-    recent_rounds: Number(pickupDraft.recent_rounds), losses: Number(pickupDraft.losses), count: Number(pickupDraft.count),
-  };
-  const pickupValid = pickupRequest.source && [pickupRequest.recent_rounds, pickupRequest.losses, pickupRequest.count]
-    .every((value) => Number.isInteger(value) && value >= 1 && value <= 80) && pickupRequest.losses <= pickupRequest.recent_rounds;
-  const savePickup = async () => {
-    if (pickupValid && await pickSourceController.save({ action: "pickup", pickup: pickupRequest })) {
-      setRecentDrafts((drafts) => ({ ...drafts, [selectedSlotNo]: undefined }));
-    }
+  const selectRecentMode = async (mode) => {
+    if (recentDisabled) return;
+    if (recentEnabled && recentMode === savedMode && !await saveRecent(recentMode, true)) return;
+    setRecentDrafts((drafts) => ({ ...drafts, [selectedSlotNo]: { ...drafts[selectedSlotNo], mode } }));
+    if (recentEnabled && mode !== savedMode) await saveRecent(mode, true, {}, true);
   };
   const selectedGameId = gameSlots.find((slot) => slot.slot_no === selectedSlotNo)?.game_id;
   useEffect(() => {
@@ -733,7 +753,7 @@ function GhRoundAmountTable({
           <span>전체 PNL</span><span>{fmt(totalPnl)}</span>
         </Box>
       </Box>
-      <Box sx={{ display: "grid", gridTemplateColumns: "152px minmax(0, 1fr) max-content 49px", gap: 1, alignItems: "center", width: amountGridWidth }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: "152px max-content max-content", gap: 0.5, alignItems: "center", width: amountGridWidth }}>
         <Box sx={{ display: "flex", gap: 0.5 }}>
           <GhBetDirectionBadge side={virtualCurrent.martin_z?.side} />
           <Box sx={virtualBetTileSx}>
@@ -743,23 +763,22 @@ function GhRoundAmountTable({
         <GhExcelRecentControls
           key={selectedSlotNo}
           mode={recentMode}
-          onModeChange={(mode) => updateRecentDraft({ mode })}
-          recentRounds={(recentMode === "pickup" ? pickupDraft.recent_rounds : stopDraft.recent_rounds) ?? ""}
-          onRecentRoundsChange={(recentRounds) => recentMode === "pickup" ? updatePickup({ recent_rounds: recentRounds }) : updateStop({ recent_rounds: recentRounds })}
-          losses={(recentMode === "pickup" ? pickupDraft.losses : stopDraft.losses) ?? ""}
-          onLossesChange={(losses) => recentMode === "pickup" ? updatePickup({ losses }) : updateStop({ losses })}
-          stopEnabled={stopRequest.enabled} stopDisabled={stopDisabled}
-          onStopEnabledChange={(enabled) => updateStop({ enabled })}
-          pickupEnabled={pickupRequest.enabled} pickupDisabled={pickSourceController.unavailable}
-          onPickupEnabledChange={(enabled) => updatePickup({ enabled })}
+          onModeChange={selectRecentMode} modesDisabled={pickSourceController.recentUnavailable}
+          recentRounds={activeDraft.recent_rounds ?? ""} losses={activeDraft.losses ?? ""}
+          stopCount={stopDraft.count ?? ""} onChange={(patch) => updateCondition(recentMode, patch)}
+          onNumberBlur={finishNumber} enabled={recentEnabled} disabled={recentDisabled} enableDisabled={enableDisabled}
+          onEnabledChange={(enabled) => saveRecent(enabled ? recentMode : savedMode, enabled)}
         />
         <GhExcelPickupControls key={`pickup:${selectedSlotNo}`} mode={recentMode} source={pickupDraft.source ?? ""}
-          count={pickupDraft.count ?? ""} disabled={pickSourceController.unavailable} remaining={roundState?.z2_pickup?.remaining}
-          onChange={updatePickup} onSave={savePickup} saveDisabled={!pickupValid || !recentDraft?.pickup} />
-        {recentMode === "stop" ? <GhExcelSaveButton label="최근회차 정지 저장"
-          disabled={stopDisabled || !stopValid || (!recentDraft?.stop && recentDraft?.mode !== "stop")}
-          onClick={saveStop} />
-          : <Button variant="outlined" size="small" disabled sx={{ ...betPauseTileSx, minWidth: 0, minHeight: 23, p: 0, fontSize: 10 }}>픽체인지</Button>}
+          count={pickupDraft.count ?? ""} disabled={recentDisabled} remaining={roundState?.z2_pickup?.remaining}
+          onCountChange={(count) => updateCondition("pickup", { count })} onNumberBlur={finishNumber}
+          onSourceChange={(source) => {
+            updateCondition("pickup", { source });
+            if (recentEnabled) saveRecent("pickup", true, { source }, recentMode !== savedMode);
+          }} />
+        {recentEnabled && recentMode !== savedMode && <Box role="status" sx={{ gridColumn: "2 / -1", fontSize: 11 }}>
+          현재 {savedMode === "pickup" ? "픽받기" : "정지"} 사용 중 · 새 조건을 저장하면 전환됩니다.
+        </Box>}
         {roundState?.recent_pause?.remaining > 0 && <Box role="status" sx={{ gridColumn: "2 / -1", color: "#ffb74d", fontSize: 11 }}>
           최근회차 조건 · {roundState.recent_pause.remaining}회 배팅쉬기
         </Box>}
@@ -776,7 +795,7 @@ function GhRoundAmountTable({
           disabled={betPauseDisabled}
           onToggle={onBetPauseToggle}
           onSave={onBetPauseSetting}
-          afterEntry={<GhExcelLineControl key={selectedSlotNo} value={lineKeepRows} max={GRID_ROWS - 1} onChange={onLineKeepChange} />}
+          afterEntry={<GhExcelLineControl key={`${selectedSlotNo}:${replaying}`} disabled={pickSourceController.recentUnavailable} value={lineKeepRows} max={GRID_ROWS - 1} onChange={onLineKeepChange} />}
         />
       </Box>
       <GhExcelPickFilters pickSourceController={pickSourceController} wildStrengths={roundState?.wild_strengths} />
@@ -1242,25 +1261,6 @@ export default function GhUserGamePage() {
   const [autoTotalRisk, setAutoTotalRisk] = useState({});
   const autoTotalVersionRef = useRef(0);
   const [selectedSlotNo, setSelectedSlotNo] = useState(1);
-  const [lineKeepBySlot, setLineKeepBySlot] = useState({});
-  const lineKeepKey = `${LINE_KEEP_STORAGE_PREFIX}:${user?.pickhand_id || user?.username || ""}:${selectedSlotNo}`;
-  let lineKeepRows = lineKeepBySlot[lineKeepKey] ?? DEFAULT_LINE_KEEP_ROWS;
-  if (lineKeepBySlot[lineKeepKey] == null) {
-    try {
-      const stored = Number(sessionStorage.getItem(lineKeepKey));
-      if (Number.isInteger(stored) && stored >= 1 && stored < GRID_ROWS) lineKeepRows = stored;
-    } catch {
-      // The on-screen setting still works when browser storage is unavailable.
-    }
-  }
-  const changeLineKeepRows = (rows) => {
-    setLineKeepBySlot((slots) => ({ ...slots, [lineKeepKey]: rows }));
-    try {
-      sessionStorage.setItem(lineKeepKey, String(rows));
-    } catch {
-      // Keep the current on-screen value if the browser blocks storage.
-    }
-  };
   const [slotBusy, setSlotBusy] = useState(false);
   const slotBusyRef = useRef(false);
   const [showEndConfirm, setShowEndConfirm] = useState(false);
@@ -2596,6 +2596,13 @@ export default function GhUserGamePage() {
     }
   };
   const selectedGameSlot = gameSlots.find((slot) => slot.slot_no === selectedSlotNo);
+  const pickSourceController = useGhSlotPickSource({
+    slotNo: selectedSlotNo, gameId, gameStatus: selectedGameSlot?.game_status,
+    roundCount: results.length, autoRunning: autoStatus.running || selectedGameSlot?.auto_running,
+    disabled: slotBusy || processing, replaying: replay.active, recorded: roundState?.slot_controls,
+    onError: setRejectMsg, onSaved: () => gameId ? restoreGame(gameId) : undefined,
+  });
+  const lineKeepRows = pickSourceController.settings?.line_keep_rows ?? DEFAULT_LINE_KEEP_ROWS;
   const occupiedSlotCount = gameSlots.filter((slot) => slot.occupied).length;
   const endDisabled = (
     processing
@@ -3141,17 +3148,10 @@ export default function GhUserGamePage() {
             onBetPauseToggle={updateBetPause}
             onBetPauseSetting={updateBetPauseSetting}
             lineKeepRows={lineKeepRows}
-            onLineKeepChange={changeLineKeepRows}
-            pickSourceProps={{
-              slotNo: selectedSlotNo,
-              gameId,
-              gameStatus: selectedGameSlot?.game_status,
-              roundCount: results.length,
-              autoRunning: autoStatus.running || selectedGameSlot?.auto_running,
-              disabled: slotBusy || replay.active || processing,
-              onError: setRejectMsg,
-              onSaved: () => gameId ? restoreGame(gameId) : undefined,
-            }}
+            onLineKeepChange={(rows) => pickSourceController.save({ action: "line_keep", line_keep_rows: rows })}
+            pickSourceController={pickSourceController}
+            replaying={replay.active}
+            onError={setRejectMsg}
           />
 
           </Box>
@@ -3224,24 +3224,6 @@ export default function GhUserGamePage() {
           {isAdmin && <GhLossStopStatus roundState={roundState} autoStatus={autoStatus} />}
           {!replay.active && user && <GhFrontMartinSettings key={user.id ?? user.username} segmentHold={roundState?.gh_segment_pause_state} />}
 
-          {isAdmin && roundStateLower && (
-            <>
-              {/* ===== 어드민 전용 하단 전략별 현황 전광판 ===== */}
-              <GhStrategyBoard
-                roundState={roundStateLower}
-              />
-
-              {/* ===== 어드민 전용 하단 빅로드2 ===== */}
-              <GhBigRoad2
-                roundState={roundStateLower}
-                subgameBasis={getRoundStateSubgameBasis(roundStateLower)}
-                ncRefShoes={roundStateLower?.nc_ref_shoes}
-                ncRefShoeNo={roundStateLower?.nc_ref_shoe_no}
-                ncRefControls={ncRefControls}
-                actualSeq={strategyResults.map((r) => r.value).join("")}
-              />
-            </>
-          )}
           </>
         );
       })()}
@@ -3514,7 +3496,24 @@ export default function GhUserGamePage() {
         const ghHasBet = (gh?.P || 0) + (gh?.B || 0) > 0;
 
         return (
-          <>
+          <details>
+            <Box component="summary" sx={{ cursor: "pointer", py: 1 }}>하단 상세</Box>
+            {roundStateLower && <>
+              {/* ===== 어드민 전용 하단 전략별 현황 전광판 ===== */}
+              <GhStrategyBoard
+                roundState={roundStateLower}
+              />
+
+              {/* ===== 어드민 전용 하단 빅로드2 ===== */}
+              <GhBigRoad2
+                roundState={roundStateLower}
+                subgameBasis={getRoundStateSubgameBasis(roundStateLower)}
+                ncRefShoes={roundStateLower?.nc_ref_shoes}
+                ncRefShoeNo={roundStateLower?.nc_ref_shoe_no}
+                ncRefControls={ncRefControls}
+                actualSeq={strategyResults.map((r) => r.value).join("")}
+              />
+            </>}
             {/* 상단 요약 바 — 마틴A / 마틴Z 분리 */}
             {!isMobile && (() => {
               const umA = betData?.user_martin?.martin_a;
@@ -3816,7 +3815,7 @@ export default function GhUserGamePage() {
                 </Box>
               );
             })()}
-          </>
+          </details>
         );
       })()}
 

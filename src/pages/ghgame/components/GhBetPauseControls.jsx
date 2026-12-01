@@ -1,4 +1,5 @@
-import { Box, Button, Checkbox, Tooltip } from "@mui/material";
+import { Box, Button, Tooltip } from "@mui/material";
+import GhControlCheckbox from "./GhControlCheckbox";
 
 export default function GhBetPauseControls({ mode, settings, disabled, onToggle, onSave, tileSx, afterEntry }) {
   const playing = mode === "play";
@@ -7,7 +8,6 @@ export default function GhBetPauseControls({ mode, settings, disabled, onToggle,
   const settingsDisabled = controlsDisabled || mode === "manual_stop";
   const entryWins = settings?.bet_entry_wins ?? 2;
   const compactTileSx = { ...tileSx, minHeight: 23, fontSize: 10, px: 0.4, py: 0.125, gap: 0.375, flexShrink: 0 };
-  const checkboxSx = { p: 0.25, "& .MuiSvgIcon-root": { fontSize: 18 } };
 
   const countInput = (key, saved, min, inputDisabled, label) => (
     <input key={`${key}:${saved}`} type="number" aria-label={label} min={min} step="1" defaultValue={saved} disabled={inputDisabled}
@@ -31,8 +31,8 @@ export default function GhBetPauseControls({ mode, settings, disabled, onToggle,
     <Box sx={{ display: "flex", alignItems: "center", gap: 0.375, whiteSpace: "nowrap", minHeight: 27 }}>
       <Tooltip title="BET PLAY/STOP · 연패 STOP · 연승 START 활성화">
         <span>
-          <Checkbox size="small" checked={standard} disabled={disabled} sx={checkboxSx}
-            inputProps={{ "aria-label": "기존 배팅 제어" }}
+          <GhControlCheckbox checked={standard} disabled={disabled}
+            aria-label="기존 배팅 제어"
             onChange={() => { if (!standard) onSave("bet_control_mode", "standard"); }} />
         </span>
       </Tooltip>
@@ -53,8 +53,8 @@ export default function GhBetPauseControls({ mode, settings, disabled, onToggle,
       ))}
       <Tooltip title={`${entryWins}연승 후 1회 배팅 · 패배 후 다시 ${entryWins}연승 대기`}>
         <span>
-          <Checkbox size="small" checked={!standard} disabled={disabled} sx={checkboxSx}
-            inputProps={{ "aria-label": "연승 시 배팅" }}
+          <GhControlCheckbox checked={!standard} disabled={disabled}
+            aria-label="연승 시 배팅"
             onChange={() => { if (standard) onSave("bet_control_mode", "win_only"); }} />
         </span>
       </Tooltip>

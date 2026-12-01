@@ -1,19 +1,20 @@
+import GhControlCheckbox from "./GhControlCheckbox";
 import { useEffect, useRef, useState } from "react";
 import { Box } from "@mui/material";
 import { GH_GAMES_API } from "@/constants/api-url";
 import apiCaller from "@/services/api-caller";
 
-export function useGhSlotPickSource({ slotNo, gameId, gameStatus, roundCount, autoRunning, disabled, onError, onSaved }) {
+export function useGhSlotPickSource({ slotNo, gameId, gameStatus, roundCount, autoRunning, disabled, replaying, recorded, onError, onSaved }) {
   const [loaded, setLoaded] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const url = GH_GAMES_API.SLOT_PICK_SOURCE(slotNo);
-  const settings = loaded?.url === url ? loaded.data : null;
+  const settings = replaying ? recorded : loaded?.url === url ? loaded.data : null;
   const manualRoundCount = autoRunning ? null : roundCount;
 
   useEffect(() => {
-    if (saving) return;
+    if (replaying || saving) return;
     let active = true;
     setLoading(true);
     apiCaller.get(url).then(({ data }) => {
@@ -24,12 +25,14 @@ export function useGhSlotPickSource({ slotNo, gameId, gameStatus, roundCount, au
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [url, gameId, gameStatus, manualRoundCount, autoRunning, saving]);
+  }, [url, gameId, gameStatus, manualRoundCount, autoRunning, saving, replaying]);
 
   const playing = autoRunning || settings?.playing;
-  const unavailable = disabled || loading || saving || !settings || playing;
+  const recentUnavailable = replaying || disabled || loading || saving || !settings;
+  const unavailable = recentUnavailable || playing;
   const save = async (request) => {
-    if (unavailable || savingRef.current) return false;
+    const editableDuringPlay = ["pickup", "recent_stop", "line_keep"].includes(request.action);
+    if ((editableDuringPlay ? recentUnavailable : unavailable) || savingRef.current) return false;
     savingRef.current = true;
     setSaving(true);
     try {
@@ -46,20 +49,19 @@ export function useGhSlotPickSource({ slotNo, gameId, gameStatus, roundCount, au
       setSaving(false);
     }
   };
-  return { settings, loading, playing, unavailable, save };
+  return { settings, loading, playing, unavailable, recentUnavailable, save };
 }
 
-export default function GhSlotPickSource({ controller, checkSx, fieldSx, children }) {
+export default function GhSlotPickSource({ controller, fieldSx, children }) {
   const { settings, loading, playing, unavailable, save } = controller;
   const sourceColor = settings?.source === "TN999" ? "#ff3030" : fieldSx.color;
   return <><Box
     sx={{ display: "flex", alignItems: "center", gap: 0.5, flexShrink: 0 }}
     title={playing ? "플레이 중에는 픽 소스 설정을 변경할 수 없습니다." : !settings && !loading ? "픽 소스 설정을 불러오지 못했습니다." : "체크하면 선택한 픽 소스가 고정됩니다."}
   >
-    <Box component="input" type="checkbox" aria-label="픽 소스 고정"
+    <GhControlCheckbox aria-label="픽 소스 고정"
       checked={settings?.locked === true} disabled={unavailable || !settings?.source}
       onChange={(event) => save({ action: event.target.checked ? "lock" : "unlock" })}
-      sx={{ ...checkSx, "&:disabled": { opacity: 0.65, cursor: "default" } }}
     />
     <Box component="select" aria-label="픽 소스" value={settings?.source ?? ""}
       disabled={unavailable || settings?.locked} onChange={(event) => save({ action: "select", source: event.target.value })}

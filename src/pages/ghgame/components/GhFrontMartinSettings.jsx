@@ -195,9 +195,6 @@ export default function GhFrontMartinSettings({ segmentHold }) {
         </Box>
       </Box>
       <GhClosingOptions options={settings.frontOptions} disabled={saving} onChange={updateFrontOptions} />
-      {["manual", "cruise"].includes(settings.bet_type) && <Box sx={{ color: "#ffcf75", mt: 0.5, fontSize: 12 }}>
-        TN999 배팅 주기는 마틴·깡뱃·고정뱃·라보쉐르를 지원합니다.
-      </Box>}
     </>}
     {message && <Box role={message.error ? "alert" : "status"} sx={{ color: message.error ? "#ff7373" : "#81c784", mt: 0.5, fontSize: 12 }}>
       {message.text}

@@ -8,10 +8,11 @@ const formatP = (value) => value == null || value === "N/A" ? "—" : `${Number(
 const sequenceText = (values) => Array.isArray(values) ? values.join(" ") : "—";
 const cycleWaitReason = {
   cycle_disabled: "배팅 주기 꺼짐", searching: "성립한 패턴 없음", wait_for_line_change: "P/B 줄 전환 대기",
-  block_hit: "이미 적중 · 남은 판 대기", preparation: "첫 6판 결과 수집", reference_tie: "기준판 타이",
+  block_hit: "이미 적중 · 남은 판 대기", preparation: "준비 구간 · 결과 수집 중", reference_tie: "기준판 타이",
   pattern_tie: "T 후보의 첫 픽이 동률 · 대기",
   no_amount: "설정된 배팅액 없음", unsupported_amount_method: "현재 배팅 방식 미지원", amount_end_round: "배팅 마감 회차 도달",
 };
+const fundingLabels = { martin: "마틴", kkangbet: "깡뱃", fixed: "고정뱃", manual: "수동", cruise: "크루즈", labouchere: "라보쉐르" };
 const sideText = (value) => value === "P" ? "Player (P)" : value === "B" ? "Banker (B)" : "배팅 없음";
 
 function wagerText({ side, amount, status, actual, wager_state: state }) {
@@ -239,6 +240,10 @@ export default function GhRoundBetDetailDialog({ open, onClose, gameId, complete
   const z2Rate = detail?.martin_z2_win_rate;
   const cycle = detail?.pick_cycle;
   const sixOneOnly = cycle?.mode === "61-H";
+  const z2Only = cycle?.mode === "Z2";
+  const modeLabel = cycle?.source === "Gobhit" ? "Z2 배팅만 사용 (고정)"
+    : z2Only ? "Z2 배팅만 사용" : sixOneOnly ? "6-1H · 육매 기준"
+    : cycle?.mode?.replace(/^([345])1-H$/, "$1-1H");
   const hasOrderRecord = Boolean(actualCell?.external_game_id || actualCell?.bet_placed || actualCell?.failure_code);
   const showOrder = hasOrderRecord || amountMode === "actual";
   const placed = Boolean(actualCell?.bet_placed);
@@ -259,8 +264,16 @@ export default function GhRoundBetDetailDialog({ open, onClose, gameId, complete
         {(cycle || pickupSource) && <Box sx={{ mb: 2 }}>
           <Typography variant="subtitle1" fontWeight={700}>적용 배팅 주기</Typography>
           <Typography variant="body2">
-            {[cycle?.source ?? "Gobhit", cycle?.mode, cycle?.strategy, cycle?.turns && `${cycle.turn ?? 0}/${cycle.turns}턴`, cycle?.step && `${cycle.step}단계`, cycle?.direction && `픽 ${cycle.direction}`].filter(Boolean).join(" · ")}
+            {[cycle?.source ?? "Gobhit", modeLabel, cycle?.strategy, cycle?.turns && `${cycle.turn ?? 0}/${cycle.turns}턴`, cycle?.step && `${cycle.step}단계`, cycle?.direction && `픽 ${cycle.direction}`].filter(Boolean).join(" · ")}
           </Typography>
+          {cycle?.amount_rule === "first_step" && <Typography variant="body2">Z2 1단계 금액 고정 · 계획 금액 {formatP(cycle.amount)}</Typography>}
+          {cycle?.bet_type && cycle.amount_rule !== "first_step" && <Typography variant="body2">
+            {fundingLabels[cycle.bet_type] ?? cycle.bet_type} · 계획 금액 {formatP(cycle.amount)}
+          </Typography>}
+          {cycle?.priority && <Typography variant="body2">
+            우선순위 {cycle.priority.join(" → ")} · 선택 {cycle.selected_strategies.join("·") || "없음"}
+            {cycle.selected_strategies.map((key) => ` · ${key} ${cycle.directions[key] || "픽 없음"}${key === cycle.strategy ? " 채택" : ""}`)}
+          </Typography>}
           {pickupSource && <Typography variant="body2">픽받기 · {pickupSource}</Typography>}
           {cycle?.reason && <Typography variant="body2">{cycleWaitReason[cycle.reason]}</Typography>}
           {cycle?.turn && cycle.turns && <Typography variant="body2">현재 턴 포함 {cycle.turns - cycle.turn + 1}턴 남음</Typography>}
@@ -268,8 +281,9 @@ export default function GhRoundBetDetailDialog({ open, onClose, gameId, complete
           {cycle?.sequence?.length > 0 && <Typography variant="body2">정해진 픽 · {cycle.sequence.join("-")}</Typography>}
           {cycle?.evidence?.axes?.map(([start, end], index) => <Typography key={start} variant="body2">축 {index + 1} · {start === end ? start : `${start}~${end}`}회차</Typography>)}
         </Box>}
-        {tn999 && !sixOneOnly && <Box sx={{ mb: 2 }}><GhTn999Evidence calculation={tn999} nextRound={round + Number(round <= completedRounds)} /></Box>}
-        {sixOne && <Box sx={{ mb: 2 }}><GhSixOneEvidence evidence={sixOne} /></Box>}
+        {z2Only && cycle.strategy && <GhTn999Evidence calculation={{ selected: cycle.strategy, pick: cycle.direction, evidence: cycle.evidence }} nextRound={round} />}
+        {tn999 && !sixOneOnly && !z2Only && <Box sx={{ mb: 2 }}><GhTn999Evidence calculation={tn999} nextRound={round + Number(round <= completedRounds)} /></Box>}
+        {(sixOne || (sixOneOnly && cycle.evidence)) && <Box sx={{ mb: 2 }}><GhSixOneEvidence evidence={sixOneOnly ? cycle.evidence ?? sixOne : sixOne} /></Box>}
         {!detail ? (
           <Typography color="text.secondary">이 회차의 상세 배팅 기록이 없습니다.</Typography>
         ) : (
@@ -279,7 +293,12 @@ export default function GhRoundBetDetailDialog({ open, onClose, gameId, complete
                 실제 결과: {detail.actual || "미입력"}
               </Typography>
               {recentHeld && <Typography variant="body2" sx={{ mb: 1 }}>최근회차 조건 배팅쉬기</Typography>}
-              {segmentHeld && <Typography variant="body2" sx={{ mb: 1 }}>구간 배팅쉬기 · RE 승패는 집계</Typography>}
+              {segmentHeld && <Typography variant="body2" sx={{ mb: 1 }}>구간별 배팅쉬기 · RE 승패는 집계
+                {detail.segment_hold && ` · ${detail.segment_hold.from_round}~${detail.segment_hold.until_round}회`}
+                {detail.segment_hold?.reason === "preparation" && " · 준비 구간"}
+                {detail.segment_hold?.reason === "opening_two_losses" && " · 5·6회 연패"}
+                {detail.segment_hold?.reason === "low_win_rate" && ` · ${detail.segment_hold.source_start}~${detail.segment_hold.source_end}회 ${detail.segment_hold.scored}전 ${detail.segment_hold.wins}승 (기준 ${detail.segment_hold.threshold}% 미만)`}
+              </Typography>}
               {z2Rate && (
                 <Typography variant="body2" sx={{ mb: 1 }}>
                   마틴Z2 배팅 전 승률 · {z2Rate.win_rate_total}전 {z2Rate.win_rate_wins}승 {z2Rate.win_rate_losses}패 ({z2Rate.win_rate == null ? "—" : `${z2Rate.win_rate}%`})
