@@ -161,7 +161,7 @@ export function GhExcelPickFilters({ pickSourceController, wildStrengths = [] })
       </Box>
     </Box>
     <Box sx={{ gridColumn: "1 / -1", display: "grid", gridTemplateColumns: "repeat(10, minmax(0, 1fr))", columnGap: 0.5 }}>
-      {["", "", "12", "P7", "B7", "3YJ", "32T", "DGT", ""].map((label, index) =>
+      {["", "", "12", "P7", "B7", "3YJ", "32T", "DGT", "2J"].map((label, index) =>
         <PreviewCheck key={index} label={label}
           ariaLabel={label || `미지정 픽 ${index + 1}`} checked={false} disabled />)}
     </Box>
