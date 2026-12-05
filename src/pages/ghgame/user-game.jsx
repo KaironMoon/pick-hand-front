@@ -36,7 +36,7 @@ import { claimOverallStopAlert } from "./overall-stop-alert";
 import { buildGoalStatusItems, formatGoalIndicator, formatGoalTarget } from "./goal-status.js";
 import { resolvePickMartinSummary } from "./pick-martin-summary.js";
 import { resolveSlotPnl } from "./slot-summary.js";
-import { resolveBetBoardDirection } from "./bet-board-direction.js";
+import { planned41hDirection, resolveBetBoardDirection } from "./bet-board-direction.js";
 import { createGameResponseGuard } from "../nc2game/game-response-guard.js";
 import { createStateRefreshQueue } from "./state-refresh-queue.js";
 import { createIncrementalView } from "./incremental-view.js";
@@ -197,7 +197,11 @@ function hasRoundWager(strategyCell, actualCell, amountMode) {
     : !strategyCell?.bet_unavailable_reason && Number(strategyCell?.amount) > 0;
 }
 
-function roundWagerStatus(strategyCell, actualCell, amountMode) {
+function roundDisplayStatus(strategyCell, actualCell, amountMode) {
+  const cycle = strategyCell?.pick_cycle;
+  if (cycle?.mode === "41-H" && cycle.reason === "block_hit") return null;
+  const pickStatus = cycle?.display_status;
+  if (pickStatus === "hit" || pickStatus === "miss") return pickStatus;
   if (!strategyCell?.actual || !hasRoundWager(strategyCell, actualCell, amountMode)) return null;
   const status = amountMode === "actual" ? actualCell?.status : strategyCell.status;
   return status === "hit" || status === "miss" ? status : null;
@@ -520,13 +524,7 @@ function GhRoundAmountTable({
     && detailSelection.slotNo === selectedSlotNo
     && detailSelection.gameId === selectedGameId
     && !slotBusy;
-  const pickView = roundState?.excel_pick_view;
   const detailIndex = detailSelection?.index;
-  const currentRoundSelected = detailIndex === (roundState?.round_num ?? 0);
-  const detailShoeRound = pickView?.six_one_round_by_strategy_round?.[detailIndex];
-  const sixOneDetail = currentRoundSelected
-    ? pickView?.six_one_next
-    : detailShoeRound ? pickView.six_one_rounds[detailShoeRound - 1] : undefined;
   const table = roundState?.round_amount_table || {};
   const actualTable = roundState?.actual_bet_table || {};
   const selectedBetCell = table.cells?.[detailIndex];
@@ -640,7 +638,7 @@ function GhRoundAmountTable({
   const isHeld = (cell) => !cell?.betPlaced
     && Boolean(cell?.bet_unavailable_reason || ["gh_bet_paused", "gh_segment_paused"].includes(cell?.failureCode));
   const cellSx = (idx) => {
-    const status = roundWagerStatus(strategyCells[idx], actualCells[idx], amountMode);
+    const status = roundDisplayStatus(strategyCells[idx], actualCells[idx], amountMode);
     return {
       width: 84,
       height: 31,
@@ -654,8 +652,9 @@ function GhRoundAmountTable({
     };
   };
   const roundColor = (idx) => {
-    if (isHeld(cells[idx])) return "#777";
-    const v = cells[idx]?.pick ?? cells[idx]?.side;
+    const planned = planned41hDirection(strategyCells[idx]?.pick_cycle);
+    if (!planned && isHeld(cells[idx])) return "#777";
+    const v = planned ?? cells[idx]?.pick ?? cells[idx]?.side;
     if (v === "P") return "#1565d8";
     if (v === "B") return "#e53935";
     return "#777";
@@ -807,6 +806,7 @@ function GhRoundAmountTable({
           const z2Wager = amountMode !== "actual"
             ? (isVirtualZ2 ? virtualBets?.rounds?.[idx]?.martin_z2_wager : strategyCells[idx]?.martin_z2_wager)
             : actualCells[idx]?.server_martin_z2_wager;
+          const shownAmount = held || virtualBet ? 0 : cells[idx]?.amount;
           const martinAmount = z2Wager ? z2Wager.amount : martinNetAmount(strategyCells[idx]);
           const showMartinAmount = Boolean(z2Wager) || (!held && !virtualBet && amountMode !== "actual" && martinAmount > 0);
           return (
@@ -831,7 +831,7 @@ function GhRoundAmountTable({
                 }),
               }}>{idx + 1}</Box>
               <Box sx={{ color: "#fff", fontSize: showMartinAmount ? 9 : 11, fontWeight: "bold", textAlign: "right", pr: 0.4, whiteSpace: "nowrap" }}>
-                {fmt(held || virtualBet ? 0 : cells[idx]?.amount)}
+                {fmt(shownAmount)}
                 {showMartinAmount && <span style={{
                   color: z2Wager && isVirtualZ2 ? "#ffcdd2" : hasMartinZBet(strategyCells[idx]) ? "#ef5350" : "inherit",
                   backgroundColor: z2Wager ? BET_BOARD_WAGER_BG[z2Wager.status] || "transparent" : "transparent",
@@ -846,16 +846,8 @@ function GhRoundAmountTable({
       <GhRoundBetDetailDialog
         open={detailOpen}
         onClose={() => setDetailSelection(null)}
-        gameId={gameId}
-        completedRounds={roundState?.round_num ?? 0}
         round={detailSelection === null ? null : detailSelection.index + 1}
-        detail={selectedBetCell?.bet_detail}
-        pickupSource={selectedBetCell?.bet_detail?.z2_pickup_source ?? selectedBetCell?.z2_pickup_source}
-        actualCell={actualCells[detailSelection?.index]}
-        amountMode={amountMode}
-        virtualBet={virtualBets?.rounds?.[detailSelection?.index]}
-        tn999={currentRoundSelected ? pickView?.tn999_next : pickView?.tn999_rounds?.[detailIndex]}
-        sixOne={sixOneDetail}
+        summary={selectedBetCell?.pick_summary}
       />
     </Box>
   );
@@ -1165,7 +1157,7 @@ function GhBettingSummaryPanel({
                 {value && (
                   <Box component={hasEvidence ? "button" : "span"}
                     type={hasEvidence ? "button" : undefined}
-                    aria-label={hasEvidence ? `육매 ${idx + 1}회차 61H 상세` : undefined}
+                    aria-label={hasEvidence ? `육매 ${idx + 1}회차 61 상세` : undefined}
                     onClick={hasEvidence ? () => setSixOneSelection(idx) : undefined}
                     sx={{
                     width: 23,
@@ -1335,7 +1327,7 @@ export default function GhUserGamePage() {
   const virtualBetRounds = roundState?.virtual_bets?.rounds || [];
   const gridResults = strategyResults.map((result, index) => ({
     ...result,
-    status: roundWagerStatus(roundAmountCells[index], actualBetCells[index], amountViewMode),
+    status: roundDisplayStatus(roundAmountCells[index], actualBetCells[index], amountViewMode),
   }));
   const grid = calculateGhCircleGrid(gridResults);
 
@@ -1386,11 +1378,12 @@ export default function GhUserGamePage() {
   const nextRealAmount = realBetPaused ? 0 : liveAuto
     ? Number(nextAutoOrder?.bet_placed ? nextAutoOrder.bet_amount_p : pendingAutoBet ? autoStatus.pending_amount_p : 0) || 0
     : Number(nextRealCell?.amount) || 0;
+  const plannedPick = planned41hDirection(nextRealCell?.pick_cycle);
   const displayPick = nextRealAmount > 0
     ? liveAuto
       ? nextAutoOrder?.bet_placed ? nextAutoOrder.bet_side : autoStatus.pending_direction
       : resolveBetBoardDirection(roundState)
-    : null;
+    : plannedPick;
   const pickImage = displayPick === "P" ? "/player.png" : displayPick === "B" ? "/banker.png" : "/wait.png";
 
   const applySavedRoundState = useCallback((data) => {
@@ -3020,7 +3013,7 @@ export default function GhUserGamePage() {
                             whiteSpace: "nowrap",
                           }}
                         >
-                          {item.amount > 0 ? `${item.amount.toLocaleString()}${item.direction}` : "0"}
+                          {item.amount > 0 ? `${item.amount.toLocaleString()}${item.direction}` : item.key === "bet" && plannedPick ? "0.0" : "0"}
                         </Typography>
                       </Box>
                     </Box>
@@ -3222,7 +3215,7 @@ export default function GhUserGamePage() {
           </Box>
 
           {isAdmin && <GhLossStopStatus roundState={roundState} autoStatus={autoStatus} />}
-          {!replay.active && user && <GhFrontMartinSettings key={user.id ?? user.username} segmentHold={roundState?.gh_segment_pause_state} />}
+          {!replay.active && user && <GhFrontMartinSettings key={user.id ?? user.username} pickSourceController={pickSourceController} isGobhit={pickSourceController.settings?.source === "Gobhit"} segmentHold={roundState?.gh_segment_pause_state} />}
 
           </>
         );

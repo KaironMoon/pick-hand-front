@@ -34,33 +34,33 @@ function PreviewNumberInput({ label, disabled, readOnly, value, defaultValue, on
   />;
 }
 
-function PreviewCheck({ label, color = "#fff", checked, onChange, disabled }) {
+function PreviewCheck({ label, ariaLabel = label, color = "#fff", checked, onChange, disabled }) {
   return <Box component="label" title={onChange ? undefined : previewTitle} sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, whiteSpace: "nowrap", color, fontSize: 11 }}>
-    <GhControlCheckbox aria-label={label} checked={checked} onChange={onChange} disabled={disabled} />
+    <GhControlCheckbox aria-label={ariaLabel} checked={checked} onChange={onChange} disabled={disabled} />
     <Box component="span" sx={{ minWidth: 30, textAlign: "center", backgroundColor: "#080a0d" }}>{label}</Box>
   </Box>;
 }
 
-const pickFilters = ["D", "G", "T", "J"];
+const pickFilters = ["D", "G", "T", "J", "61"];
 const wagerSideColors = { P: "#1565d8", B: "#f44336" };
 
 export function GhExcelStrategyTiles({ directions, sixOnePick, strategyStreaks }) {
   const rows = [
-    ["D", "G", "T", "61H", "2J"],
-    ["P7", "B7", "39PB", "2LP", "J"],
+    ["D", "G", "T", "J", "61"],
+    ["P7", "B7", "39PB", "2LP", "2J"],
     ["3452P", "DGT", "", "", ""],
   ];
   return <Box aria-label="엑셀 전략 표시판" sx={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: "6px", mb: "10px", width: "100%", minWidth: 372 }}>
     {rows.flat().map((label, index) => {
-      const showsStreak = pickFilters.includes(label) || label === "61H";
-      const direction = label === "61H" ? sixOnePick : directions?.[label];
+      const showsStreak = pickFilters.includes(label);
+      const direction = label === "61" ? sixOnePick : directions?.[label];
       const backgroundColor = (showsStreak && wagerSideColors[direction]) || "#fff";
       return <Box key={index} sx={{
         height: 22, borderRadius: "4px", backgroundColor,
         color: backgroundColor === "#fff" ? "#111" : "#fff",
         display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700,
         whiteSpace: "nowrap",
-      }}>{label}{showsStreak && ` - ${strategyStreaks?.[label] ?? "—"}`}</Box>;
+      }}>{label}{showsStreak && ` - ${strategyStreaks?.[label === "61" ? "61H" : label] ?? "—"}`}</Box>;
     })}
   </Box>;
 }
@@ -134,39 +134,21 @@ export function GhExcelRecentControls({ mode, onModeChange, modesDisabled, recen
 const wildStrengthLabels = [["strong", "강"], ["medium", "중"], ["weak", "약"]];
 
 export function GhExcelPickFilters({ pickSourceController, wildStrengths = [] }) {
-  const selectedSource = pickSourceController.settings;
-  const sixOneSelected = selectedSource?.source === "TN999" && selectedSource.cycle_mode === "61-H";
-  return <Box aria-label="엑셀 픽 조건 선택" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 0.75, width: "100%", minHeight: 31, py: 0.5, borderBottom: "1px solid #303842" }}>
-    <GhSlotPickSource controller={pickSourceController} fieldSx={fieldSx}>
-      {({ settings, unavailable, save }) => {
-        const selected = settings?.cycle_strategies ?? [];
-        const modeDisabled = unavailable || settings?.source !== "TN999";
-        const modeChecked = settings?.source === "TN999" && settings?.cycle_enabled === true;
-        return <>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-            <GhControlCheckbox aria-label="N회 픽 조건"
-              checked={modeChecked || settings?.source === "Gobhit"} disabled={modeDisabled || !settings?.cycle_mode}
-              onChange={(event) => save({ action: "enable", enabled: event.target.checked })} />
-            <Box component="select" aria-label="픽 구간" value={settings?.source === "Gobhit" ? "Z2" : settings?.cycle_mode ?? ""}
-              disabled={modeDisabled || modeChecked} onChange={(event) => save({ action: "mode", mode: event.target.value })}
-              sx={{ ...fieldSx, width: 74, backgroundColor: "#050709" }}>
-              <option value="" disabled>구간 선택</option>
-              {["41-H", "61-H"].map((mode) => <option key={mode} value={mode}>{mode[0]}1H</option>)}
-              <option value="Z2">Z2 배팅만 사용</option>
-            </Box>
-          </Box>
-          <PreviewCheck label="전체" checked={!sixOneSelected && selected.length === pickFilters.length}
-            disabled={modeDisabled || sixOneSelected}
-            onChange={(event) => save({ action: "strategies", strategies: event.target.checked ? pickFilters : [] })} />
-          {pickFilters.map((label) => (
-            <PreviewCheck key={label} label={label} checked={!sixOneSelected && selected.includes(label)}
-              disabled={modeDisabled || sixOneSelected}
-              onChange={(event) => save({ action: "strategies", strategies: event.target.checked ? [...selected, label] : selected.filter((item) => item !== label) })} />
-          ))}
-        </>;
-      }}
-    </GhSlotPickSource>
-    <Box sx={{ display: "inline-flex", alignItems: "center", gap: "3px", flexShrink: 0 }}>
+  const { settings, unavailable, save } = pickSourceController;
+  const selected = settings?.cycle_mode === "61-H" ? ["61"] : settings?.cycle_strategies ?? [];
+  const modeDisabled = unavailable || settings?.source !== "TN999";
+  const strategyCheck = (label) => <PreviewCheck key={label} label={label} checked={selected.includes(label)}
+    disabled={modeDisabled} onChange={(event) => save({ action: "strategies",
+      strategies: event.target.checked ? [...selected, label] : selected.filter((item) => item !== label) })} />;
+  return <Box aria-label="엑셀 픽 조건 선택" sx={{ display: "grid", gridTemplateColumns: "repeat(10, minmax(0, 1fr))",
+    alignItems: "center", columnGap: 0.5, rowGap: 0.75, width: "100%", py: 0.5, borderBottom: "1px solid #303842" }}>
+    <Box sx={{ gridColumn: "span 2" }}>
+      <GhSlotPickSource controller={pickSourceController} fieldSx={fieldSx} />
+    </Box>
+    <PreviewCheck label="전체" checked={selected.length === pickFilters.length} disabled={modeDisabled}
+      onChange={(event) => save({ action: "strategies", strategies: event.target.checked ? pickFilters : [] })} />
+    {pickFilters.map(strategyCheck)}
+    <Box sx={{ gridColumn: "span 2", display: "inline-flex", alignItems: "center", gap: "3px", flexShrink: 0 }}>
       <PreviewCheck label="와일드" color="#ff3030" />
       <Box role="group" aria-label="와일드 강·중·약 표시" sx={{ display: "inline-flex", gap: "2px" }}>
         {wildStrengthLabels.map(([strength, label]) => {
@@ -177,6 +159,11 @@ export function GhExcelPickFilters({ pickSourceController, wildStrengths = [] })
               fontWeight: active ? 700 : 400, textAlign: "center", whiteSpace: "nowrap" }}>{label}</Box>;
         })}
       </Box>
+    </Box>
+    <Box sx={{ gridColumn: "1 / -1", display: "grid", gridTemplateColumns: "repeat(10, minmax(0, 1fr))", columnGap: 0.5 }}>
+      {["", "", "12", "P7", "B7", "3YJ", "32T", "DGT", ""].map((label, index) =>
+        <PreviewCheck key={index} label={label}
+          ariaLabel={label || `미지정 픽 ${index + 1}`} checked={false} disabled />)}
     </Box>
   </Box>;
 }

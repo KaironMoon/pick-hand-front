@@ -13,7 +13,7 @@ export function GhSixOneEvidence({ evidence }) {
   if (!evidence) return null;
   const { shoe_round: round, reference_round: reference, reference_result: referenceResult, pick, actual, result, reason, block_result: blockResult } = evidence;
   return <Box>
-    <Typography variant="subtitle1" fontWeight={700}>61H 계산 근거</Typography>
+    <Typography variant="subtitle1" fontWeight={700}>61 계산 근거</Typography>
     <Typography variant="body2">
       육매 {round}회차{reference ? ` · 기준 ${reference}회차 (${referenceResult})` : ""}
     </Typography>

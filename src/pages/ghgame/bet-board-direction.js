@@ -2,3 +2,8 @@
 export const resolveBetBoardDirection = (roundState) => (
   roundState?.round_amount_table?.total_side ?? null
 );
+
+// The cycle direction is available even when its wager amount is zero.
+export function planned41hDirection(cycle) {
+  return cycle?.mode === "41-H" ? cycle.direction ?? null : null;
+}

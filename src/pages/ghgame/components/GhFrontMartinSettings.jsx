@@ -12,6 +12,7 @@ const betTypes = [
   ["martin", "마틴"], ["kkangbet", "깡뱃"], ["fixed", "고정뱃"],
   ["manual", "수동"], ["cruise", "크루즈"], ["labouchere", "라보쉐르"],
 ];
+const wildStrengths = [["strong", "강"], ["medium", "중"], ["weak", "약"]];
 const stages = Array.from({ length: 20 }, (_, index) => index + 1);
 const amountRows = [0, 5, 10, 15].map((start) => stages.slice(start, start + 5));
 const border = "1px solid #555";
@@ -44,6 +45,8 @@ function readExistingSetup(config) {
   const stepBound = (value, fallback) => Math.max(1, Math.min(20, Math.trunc(Number(value)) || fallback));
   const stepMin = stepBound(martin.step_min, 1);
   return readSettings({
+    wild_amounts: martin.wild_amounts ?? {},
+    four_turn_amounts: martin.four_turn_amounts ?? null,
     enabled: martin.enabled,
     bet_type: martin.bet_type,
     step_min: stepMin,
@@ -53,11 +56,12 @@ function readExistingSetup(config) {
   });
 }
 
-function amountAtStage(settings, stage) {
+function amountAtStage(settings, stage, fourTurn) {
+  if (fourTurn) return (settings.four_turn_amounts ?? settings.amounts)[stage - 1];
   return settings.amounts[(settings.bet_type === "fixed" ? settings.step_min : stage) - 1];
 }
 
-export default function GhFrontMartinSettings({ segmentHold }) {
+export default function GhFrontMartinSettings({ segmentHold, isGobhit, pickSourceController }) {
   const [saved, setSaved] = useState(null);
   const [settings, setSettings] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -78,10 +82,26 @@ export default function GhFrontMartinSettings({ segmentHold }) {
     return () => { active = false; };
   }, [loadAttempt]);
 
+  const tn999 = pickSourceController.settings?.source === "TN999";
+  const showWildAmounts = tn999 || isGobhit;
+  const fourTurn = tn999 && pickSourceController.settings?.cycle_mode === "41-H";
+  const firstStage = fourTurn ? 1 : settings?.step_min;
+  const lastStage = fourTurn ? 4 : settings?.step_max;
+  const selectBetType = async (key) => {
+    if (key === "41-H" || fourTurn) {
+      if (!await pickSourceController.save({ action: "funding", mode: key === "41-H" ? "41-H" : "Z2" })) return;
+    }
+    if (key !== "41-H") setSettings(current => ({ ...current, bet_type: key }));
+  };
   const commitAmount = (current) => {
     if (!editing || editing.value === "") return current;
     const value = Number(editing.value);
-    if (!Number.isFinite(value) || value < 0 || value === amountAtStage(current, editing.step)) return current;
+    if (!Number.isFinite(value) || value < 0 || value === amountAtStage(current, editing.step, fourTurn)) return current;
+    if (fourTurn) {
+      const amounts = [...(current.four_turn_amounts ?? current.amounts)];
+      amounts[editing.step - 1] = value;
+      return { ...current, four_turn_amounts: amounts };
+    }
     return { ...current, amounts: calcAmounts(current.amounts, editing.step - 1, value,
       current.bet_type, current.step_min, current.step_max, true) };
   };
@@ -89,7 +109,7 @@ export default function GhFrontMartinSettings({ segmentHold }) {
 
   const save = async (event) => {
     event.preventDefault();
-    if (!dirty || saving || (settings.bet_type === "labouchere" && settings.labouchere?.sequence === null)) return;
+    if (!dirty || saving || (!fourTurn && settings.bet_type === "labouchere" && settings.labouchere?.sequence === null)) return;
     const { frontOptions, ...martin } = commitAmount(settings);
     setSaving(true);
     setMessage(null);
@@ -119,6 +139,22 @@ export default function GhFrontMartinSettings({ segmentHold }) {
       {options.map((step) => <option key={step} value={step}>{step}단계</option>)}
     </Box>
   );
+  const wildAmountField = (index) => {
+    const [key, label] = wildStrengths[index];
+    return <Box component="label" sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+      와일드{label}
+      <Box component="input" type="number" min={0} step="any" aria-label={`와일드${label} 금액`}
+        value={settings.wild_amounts?.[key] ?? ""} disabled={saving}
+        onChange={({ target }) => {
+          if (!target.validity.valid) return;
+          const amounts = { ...settings.wild_amounts };
+          if (target.value === "") delete amounts[key];
+          else amounts[key] = target.valueAsNumber;
+          setSettings({ ...settings, wild_amounts: amounts });
+        }}
+        sx={{ flex: 1, width: 0, minWidth: 32, bgcolor: "#111", color: "#fff", border, font: "inherit" }} />P
+    </Box>;
+  };
   const updateFrontOptions = (patch) => setSettings((current) => ({
     ...current, frontOptions: { ...current.frontOptions, ...patch },
   }));
@@ -127,8 +163,10 @@ export default function GhFrontMartinSettings({ segmentHold }) {
     {settings && <GhSegmentOptions options={settings.frontOptions} hold={segmentHold} disabled={saving} onChange={updateFrontOptions}
       sharedControls={<Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
         <span>모든 글로벌히트 슬롯에 공통으로 적용되는 설정입니다.</span>
-        <Box component="button" type="submit" sx={buttonSx} disabled={!dirty || saving ||
-          (settings.bet_type === "labouchere" && settings.labouchere?.sequence === null)}>
+        <Box component="button" type="submit"
+          sx={{ ...buttonSx, background: dirty ? green : "#555", color: dirty ? "#102110" : "#fff" }}
+          disabled={!dirty || saving ||
+          (!fourTurn && settings.bet_type === "labouchere" && settings.labouchere?.sequence === null)}>
           {saving ? "저장 중" : "저장"}
         </Box>
       </Box>} />}
@@ -156,29 +194,31 @@ export default function GhFrontMartinSettings({ segmentHold }) {
           <tbody>
             <tr>
               <th scope="row">배팅종류</th>
-              <td colSpan={5}><Box sx={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(0, 1fr))", gap: "4px", p: "3px 6px" }}>
-                {betTypes.map(([key, label]) => <Box key={key} component="button" type="button" sx={{ ...buttonSx, height: 30 }}
-                  disabled={saving} aria-pressed={settings.bet_type === key} onClick={() => setSettings({ ...settings, bet_type: key })}>
+              <td colSpan={5}><Box sx={{ display: "grid", gridTemplateColumns: `repeat(${tn999 ? 7 : 6}, minmax(0, 1fr))`, gap: "4px", p: "3px 6px" }}>
+                {(tn999 ? [...betTypes, ["41-H", "41H"]] : betTypes).map(([key, label]) => <Box key={key} component="button" type="button" sx={{ ...buttonSx, height: 30 }}
+                  disabled={saving || ((key === "41-H" || fourTurn) && pickSourceController.unavailable)}
+                  aria-pressed={(fourTurn ? "41-H" : settings.bet_type) === key} onClick={() => selectBetType(key)}>
                   {label}
                 </Box>)}
               </Box></td>
             </tr>
             <tr>
               <th scope="row">단계설정</th>
-              <td>최저</td><td style={{ background: green }}>{stageSelect("step_min", "마틴Z2 최저 단계", stages.slice(0, settings.step_max))}</td>
-              <td>최고</td><td style={{ background: green }}>{stageSelect("step_max", "마틴Z2 최고 단계", stages.slice(settings.step_min - 1))}</td><td />
+              <td>최저</td><td style={{ background: green }}>{fourTurn ? "1단계" : stageSelect("step_min", "마틴Z2 최저 단계", stages.slice(0, settings.step_max))}</td>
+              <td>최고</td><td style={{ background: green }}>{fourTurn ? "4단계" : stageSelect("step_max", "마틴Z2 최고 단계", stages.slice(settings.step_min - 1))}</td><td />
             </tr>
             {amountRows.map((row, rowIndex) => <tr key={row[0]}>
-              {rowIndex === 0 && <th scope="rowgroup" rowSpan={amountRows.length}>금액설정</th>}
+              {showWildAmounts ? <th scope="row">{rowIndex === 0 ? "금액설정" : wildAmountField(rowIndex - 1)}</th>
+                : rowIndex === 0 && <th scope="rowgroup" rowSpan={amountRows.length}>금액설정</th>}
               {row.map((step) => {
-                if (step < settings.step_min || step > settings.step_max) return <td key={step}>{step}:0.0P</td>;
-                const value = editing?.step === step ? editing.value : amountAtStage(settings, step).toFixed(1);
+                if (step < firstStage || step > lastStage) return <td key={step}>{step}:0.0P</td>;
+                const value = editing?.step === step ? editing.value : amountAtStage(settings, step, fourTurn).toFixed(1);
                 return <td key={step}>
                   <Box component="label" sx={{ display: "inline-flex", alignItems: "baseline", whiteSpace: "nowrap" }}>{step}:
                     <Box component="span" sx={{ position: "relative" }}>
                       <Box component="span" aria-hidden="true" sx={{ visibility: "hidden" }}>{value || "0"}</Box>
                       <Box component="input" type="number" min={0} step="any" inputMode="decimal"
-                        aria-label={`마틴Z2 ${step}단계 금액`} disabled={saving} value={value}
+                        aria-label={`${fourTurn ? "41H" : "마틴Z2"} ${step}단계 금액`} disabled={saving} value={value}
                         onChange={(event) => setEditing({ step, value: event.target.value })}
                         onBlur={() => { setSettings(commitAmount(settings)); setEditing(null); }}
                         sx={{ position: "absolute", inset: 0, width: "100%", minWidth: 0, color: "inherit",
@@ -190,7 +230,7 @@ export default function GhFrontMartinSettings({ segmentHold }) {
                 </td>;
               })}
             </tr>)}
-            {settings.bet_type === "labouchere" && <MartinLabouchereRows label="마틴Z2" martin={settings} onChange={setSettings} />}
+            {!fourTurn && settings.bet_type === "labouchere" && <MartinLabouchereRows label="마틴Z2" martin={settings} onChange={setSettings} />}
           </tbody>
         </Box>
       </Box>
