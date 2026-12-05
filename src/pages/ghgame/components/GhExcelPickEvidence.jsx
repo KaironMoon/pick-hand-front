@@ -37,7 +37,8 @@ export function GhTn999Evidence({ calculation, nextRound }) {
     {evidence?.matched_after_axis !== undefined && (
       <Typography variant="body2">축 뒤 {evidence.matched_after_axis}개 일치</Typography>
     )}
-    {evidence?.pattern && (
+    {evidence?.kind === "alternating" && <Typography variant="body2">퐁당퐁당 · {evidence.pattern}</Typography>}
+    {evidence?.pattern && evidence.kind !== "alternating" && (
       <Typography variant="body2">
         {evidence.pattern} · {evidence.reverse ? "반전 패턴" : "같은 패턴"} · P {evidence.p_count}회 / B {evidence.b_count}회
       </Typography>

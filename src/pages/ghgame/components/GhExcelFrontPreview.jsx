@@ -46,14 +46,14 @@ const wagerSideColors = { P: "#1565d8", B: "#f44336" };
 
 export function GhExcelStrategyTiles({ directions, sixOnePick, strategyStreaks }) {
   const rows = [
-    ["D", "G", "T", "6-1H", "2J"],
+    ["D", "G", "T", "61H", "2J"],
     ["P7", "B7", "39PB", "2LP", "J"],
     ["3452P", "DGT", "", "", ""],
   ];
   return <Box aria-label="엑셀 전략 표시판" sx={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: "6px", mb: "10px", width: "100%", minWidth: 372 }}>
     {rows.flat().map((label, index) => {
-      const showsStreak = pickFilters.includes(label) || label === "6-1H";
-      const direction = label === "6-1H" ? sixOnePick : directions?.[label];
+      const showsStreak = pickFilters.includes(label) || label === "61H";
+      const direction = label === "61H" ? sixOnePick : directions?.[label];
       const backgroundColor = (showsStreak && wagerSideColors[direction]) || "#fff";
       return <Box key={index} sx={{
         height: 22, borderRadius: "4px", backgroundColor,
@@ -151,7 +151,7 @@ export function GhExcelPickFilters({ pickSourceController, wildStrengths = [] })
               disabled={modeDisabled || modeChecked} onChange={(event) => save({ action: "mode", mode: event.target.value })}
               sx={{ ...fieldSx, width: 74, backgroundColor: "#050709" }}>
               <option value="" disabled>구간 선택</option>
-              {["31-H", "41-H", "51-H", "61-H"].map((mode) => <option key={mode} value={mode}>{mode[0]}-1H</option>)}
+              {["41-H", "61-H"].map((mode) => <option key={mode} value={mode}>{mode[0]}1H</option>)}
               <option value="Z2">Z2 배팅만 사용</option>
             </Box>
           </Box>

@@ -242,8 +242,8 @@ export default function GhRoundBetDetailDialog({ open, onClose, gameId, complete
   const sixOneOnly = cycle?.mode === "61-H";
   const z2Only = cycle?.mode === "Z2";
   const modeLabel = cycle?.source === "Gobhit" ? "Z2 배팅만 사용 (고정)"
-    : z2Only ? "Z2 배팅만 사용" : sixOneOnly ? "6-1H · 육매 기준"
-    : cycle?.mode?.replace(/^([345])1-H$/, "$1-1H");
+    : z2Only ? "Z2 배팅만 사용" : sixOneOnly ? "61H · 육매 기준"
+    : cycle?.mode?.replace(/^([345])1-H$/, (_, size) => size + "1H");
   const hasOrderRecord = Boolean(actualCell?.external_game_id || actualCell?.bet_placed || actualCell?.failure_code);
   const showOrder = hasOrderRecord || amountMode === "actual";
   const placed = Boolean(actualCell?.bet_placed);
@@ -278,7 +278,8 @@ export default function GhRoundBetDetailDialog({ open, onClose, gameId, complete
           {cycle?.reason && <Typography variant="body2">{cycleWaitReason[cycle.reason]}</Typography>}
           {cycle?.turn && cycle.turns && <Typography variant="body2">현재 턴 포함 {cycle.turns - cycle.turn + 1}턴 남음</Typography>}
           {detail?.t_pattern_evidence && <TCyclePatternEvidence evidence={detail.t_pattern_evidence} />}
-          {cycle?.sequence?.length > 0 && <Typography variant="body2">정해진 픽 · {cycle.sequence.join("-")}</Typography>}
+          {cycle?.evidence?.kind === "alternating" && !z2Only && <Typography variant="body2">퐁당퐁당 · {cycle.evidence.pattern}</Typography>}
+          {cycle?.sequence?.length > 0 && cycle.evidence?.kind !== "alternating" && <Typography variant="body2">정해진 픽 · {cycle.sequence.join("-")}</Typography>}
           {cycle?.evidence?.axes?.map(([start, end], index) => <Typography key={start} variant="body2">축 {index + 1} · {start === end ? start : `${start}~${end}`}회차</Typography>)}
         </Box>}
         {z2Only && cycle.strategy && <GhTn999Evidence calculation={{ selected: cycle.strategy, pick: cycle.direction, evidence: cycle.evidence }} nextRound={round} />}
