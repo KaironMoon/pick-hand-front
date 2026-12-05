@@ -45,6 +45,7 @@ function readExistingSetup(config) {
   const stepBound = (value, fallback) => Math.max(1, Math.min(20, Math.trunc(Number(value)) || fallback));
   const stepMin = stepBound(martin.step_min, 1);
   return readSettings({
+    t_wait_after_first_hit: martin.t_wait_after_first_hit === true,
     wild_amounts: martin.wild_amounts ?? {},
     four_turn_amounts: martin.four_turn_amounts ?? null,
     enabled: martin.enabled,
@@ -170,6 +171,11 @@ export default function GhFrontMartinSettings({ segmentHold, isGobhit, pickSourc
           {saving ? "저장 중" : "저장"}
         </Box>
       </Box>} />}
+    {settings && <Box component="label" sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 1 }}>
+      <input type="checkbox" checked={settings.t_wait_after_first_hit === true} disabled={saving}
+        onChange={event => setSettings({ ...settings, t_wait_after_first_hit: event.target.checked })} />
+      TN999 사용시 1자적중이면 다음픽 중단하고 새로운 발동 진행하기
+    </Box>}
     <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", mb: "6px" }}>
       <Box component="h2" sx={{ ...tagSx, m: 0, minWidth: 68, color: "#fff", background: "#1565c0" }}>마틴Z2</Box>
       {settings && <Box component="button" type="button" aria-pressed={settings.enabled} disabled={saving}
