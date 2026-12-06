@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Box } from "@mui/material";
 import GhControlCheckbox from "./GhControlCheckbox";
 import GhSlotPickSource from "./GhSlotPickSource";
@@ -131,7 +131,56 @@ export function GhExcelRecentControls({ mode, onModeChange, modesDisabled, recen
 
 const wildStrengthLabels = [["strong", "강"], ["medium", "중"], ["weak", "약"]];
 
-export function GhExcelPickFilters({ pickSourceController, wildStrengths = [] }) {
+function PolicyCount({ label, value, disabled, onSave }) {
+  return <Box component="input" type="number" min={1} step={1} aria-label={label}
+    defaultValue={value} key={value} disabled={disabled} sx={{ ...dimmableFieldSx, width: 46 }}
+    onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
+    onBlur={async (event) => {
+      const field = event.currentTarget;
+      const count = field.valueAsNumber;
+      if (!Number.isSafeInteger(count) || count < 1 || (count !== value && !await onSave(count))) {
+        field.value = String(value);
+      }
+    }} />;
+}
+
+function GhPickPriorityControls({ policy = {}, disabled, selectedCount, save, waitingWins }) {
+  const groupName = useId();
+  const update = patch => save({ action: "policy", policy: patch });
+  const rowStyle = { display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" };
+  const labelStyle = { ...conditionTileSx, fontSize: 11 };
+  return <Box aria-label="TN999 공통 픽 설정" sx={{ gridColumn: "1 / -1", display: "grid", gap: 0.75 }}>
+    <Box role="radiogroup" aria-label="다중 픽 우선순위" sx={rowStyle}>
+      <span>다중 픽 우선순위</span>
+      {[["streak", "연속승리 우선"], ["rate", "승률 우선"]].map(([key, label]) =>
+        <Box key={key} component="label" sx={labelStyle}>
+          <input type="radio" name={groupName} checked={(policy.rank ?? "streak") === key}
+            disabled={disabled || selectedCount < 2} onChange={() => update({ rank: key })} />{label}
+        </Box>)}
+    </Box>
+    <Box sx={rowStyle}>
+      <Box component="label" sx={labelStyle}><GhControlCheckbox checked={!!policy.prefer_enabled}
+        disabled={disabled} onChange={e => update({ prefer_enabled: e.target.checked })} />조건 발동 시 최우선</Box>
+      <Box component="select" aria-label="최우선 픽" sx={{ ...fieldSx, width: 64 }} value={policy.preferred ?? "DGT"}
+        disabled={disabled} onChange={e => update({ preferred: e.target.value })}>
+        {selectableFilters.map(key => <option key={key}>{key}</option>)}
+      </Box>
+    </Box>
+    <Box sx={rowStyle}>
+      <Box component="label" sx={labelStyle}><GhControlCheckbox checked={!!policy.reverse}
+        disabled={disabled} onChange={e => update({ reverse: e.target.checked })} />지정된 섹션 픽 반대로 주기</Box>
+      <Box component="label" sx={labelStyle}><GhControlCheckbox checked={!!policy.wait_enabled}
+        disabled={disabled} onChange={e => update({ wait_enabled: e.target.checked })} />연패 후 대기</Box>
+      <Box component="label" sx={labelStyle}><PolicyCount label="대기 시작 연패 횟수" value={policy.losses ?? 3}
+        disabled={disabled} onSave={losses => update({ losses })} />연패 시</Box>
+      <Box component="label" sx={labelStyle}><PolicyCount label="재개할 누적 승수" value={policy.wins ?? 1}
+        disabled={disabled} onSave={wins => update({ wins })} />승까지 대기</Box>
+      {waitingWins > 0 && <span role="status">재개까지 {waitingWins}승</span>}
+    </Box>
+  </Box>;
+}
+
+export function GhExcelPickFilters({ pickSourceController, wildStrengths = [], waitingWins }) {
   const { settings, unavailable, save } = pickSourceController;
   const selected = settings?.cycle_mode === "61-H" ? ["61"] : settings?.cycle_strategies ?? [];
   const modeDisabled = unavailable || settings?.source !== "TN999";
@@ -163,5 +212,7 @@ export function GhExcelPickFilters({ pickSourceController, wildStrengths = [] })
         <PreviewCheck key={index} label={label}
           ariaLabel={label || `미지정 픽 ${index + 1}`} checked={false} disabled />)}
     </Box>
+    <GhPickPriorityControls policy={settings?.policy ?? {}} disabled={modeDisabled}
+      selectedCount={selected.length} save={save} waitingWins={waitingWins} />
   </Box>;
 }

@@ -797,7 +797,8 @@ function GhRoundAmountTable({
           afterEntry={<GhExcelLineControl key={`${selectedSlotNo}:${replaying}`} disabled={pickSourceController.recentUnavailable} value={lineKeepRows} max={GRID_ROWS - 1} onChange={onLineKeepChange} />}
         />
       </Box>
-      <GhExcelPickFilters pickSourceController={pickSourceController} wildStrengths={roundState?.wild_strengths} />
+      <GhExcelPickFilters pickSourceController={pickSourceController} wildStrengths={roundState?.wild_strengths}
+        waitingWins={strategyCells[roundState?.round_num]?.pick_cycle?.wait_wins} />
       {patternDisplay ? <Box sx={{ width: amountGridWidth, maxWidth: "100%" }}><MartinBPatternBoard display={patternDisplay} /></Box> : <Box sx={{ display: "grid", gridTemplateRows: `repeat(${amountGridRowCount}, 31px)`, gridAutoFlow: "column", gridAutoColumns: "84px", gap: "2px" }}>
         {Array.from({ length: cellCount }, (_, idx) => {
           const held = isHeld(cells[idx]);
