@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Box } from "@mui/material";
 import GhControlCheckbox from "./GhControlCheckbox";
 import GhSlotPickSource from "./GhSlotPickSource";
@@ -134,7 +134,12 @@ const wildStrengthLabels = [["strong", "강"], ["medium", "중"], ["weak", "약"
 function PolicyCount({ label, value, disabled, onSave }) {
   return <Box component="input" type="number" min={1} step={1} aria-label={label}
     defaultValue={value} key={value} disabled={disabled} sx={{ ...dimmableFieldSx, width: 46 }}
-    onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
+    onKeyDown={(event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        event.currentTarget.blur();
+      }
+    }}
     onBlur={async (event) => {
       const field = event.currentTarget;
       const count = field.valueAsNumber;
@@ -144,20 +149,11 @@ function PolicyCount({ label, value, disabled, onSave }) {
     }} />;
 }
 
-function GhPickPriorityControls({ policy = {}, disabled, selectedCount, save, waitingWins }) {
-  const groupName = useId();
+export function GhPickPriorityControls({ policy = {}, disabled, save, waitingWins }) {
   const update = patch => save({ action: "policy", policy: patch });
   const rowStyle = { display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" };
   const labelStyle = { ...conditionTileSx, fontSize: 11 };
   return <Box aria-label="TN999 공통 픽 설정" sx={{ gridColumn: "1 / -1", display: "grid", gap: 0.75 }}>
-    <Box role="radiogroup" aria-label="다중 픽 우선순위" sx={rowStyle}>
-      <span>다중 픽 우선순위</span>
-      {[["streak", "연속승리 우선"], ["rate", "승률 우선"]].map(([key, label]) =>
-        <Box key={key} component="label" sx={labelStyle}>
-          <input type="radio" name={groupName} checked={(policy.rank ?? "streak") === key}
-            disabled={disabled || selectedCount < 2} onChange={() => update({ rank: key })} />{label}
-        </Box>)}
-    </Box>
     <Box sx={rowStyle}>
       <Box component="label" sx={labelStyle}><GhControlCheckbox checked={!!policy.prefer_enabled}
         disabled={disabled} onChange={e => update({ prefer_enabled: e.target.checked })} />조건 발동 시 최우선</Box>
@@ -180,7 +176,7 @@ function GhPickPriorityControls({ policy = {}, disabled, selectedCount, save, wa
   </Box>;
 }
 
-export function GhExcelPickFilters({ pickSourceController, wildStrengths = [], waitingWins }) {
+export function GhExcelPickFilters({ pickSourceController, wildStrengths = [] }) {
   const { settings, unavailable, save } = pickSourceController;
   const selected = settings?.cycle_mode === "61-H" ? ["61"] : settings?.cycle_strategies ?? [];
   const modeDisabled = unavailable || settings?.source !== "TN999";
@@ -212,7 +208,5 @@ export function GhExcelPickFilters({ pickSourceController, wildStrengths = [], w
         <PreviewCheck key={index} label={label}
           ariaLabel={label || `미지정 픽 ${index + 1}`} checked={false} disabled />)}
     </Box>
-    <GhPickPriorityControls policy={settings?.policy ?? {}} disabled={modeDisabled}
-      selectedCount={selected.length} save={save} waitingWins={waitingWins} />
   </Box>;
 }

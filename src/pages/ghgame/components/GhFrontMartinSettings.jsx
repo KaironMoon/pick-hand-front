@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Box } from "@mui/material";
 import { USER_BET_SETTINGS_API } from "@/constants/api-url";
 import apiCaller from "@/services/api-caller";
 import { calcAmounts } from "../martin-amounts.js";
+import { GhPickPriorityControls } from "./GhExcelFrontPreview";
 import MartinLabouchereRows from "./MartinLabouchereRows";
 import { GhClosingOptions, GhSegmentOptions, readGhFrontOptions } from "./GhFrontBetOptions";
 
@@ -62,7 +63,7 @@ function amountAtStage(settings, stage, fourTurn) {
   return settings.amounts[(settings.bet_type === "fixed" ? settings.step_min : stage) - 1];
 }
 
-export default function GhFrontMartinSettings({ segmentHold, isGobhit, pickSourceController }) {
+export default function GhFrontMartinSettings({ segmentHold, isGobhit, pickSourceController, waitingWins }) {
   const [saved, setSaved] = useState(null);
   const [settings, setSettings] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -83,6 +84,8 @@ export default function GhFrontMartinSettings({ segmentHold, isGobhit, pickSourc
     return () => { active = false; };
   }, [loadAttempt]);
 
+  const priorityGroup = useId();
+  const selectedCount = pickSourceController.settings?.cycle_mode === "61-H" ? 1 : (pickSourceController.settings?.cycle_strategies?.length ?? 0);
   const tn999 = pickSourceController.settings?.source === "TN999";
   const showWildAmounts = tn999 || isGobhit;
   const fourTurn = tn999 && pickSourceController.settings?.cycle_mode === "41-H";
@@ -176,6 +179,16 @@ export default function GhFrontMartinSettings({ segmentHold, isGobhit, pickSourc
         onChange={event => setSettings({ ...settings, t_wait_after_first_hit: event.target.checked })} />
       TN999 사용시 1자적중이면 다음픽 중단하고 새로운 발동 진행하기
     </Box>}
+    <Box role="radiogroup" aria-label="다중 픽 우선순위" sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1, mb: 1 }}>
+      <span>다중 픽 우선순위</span>
+      {[["streak", "연속승리 우선"], ["rate", "승률 우선"]].map(([key, label]) =>
+        <Box key={key} component="label" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+          <input type="radio" name={priorityGroup} checked={(pickSourceController.settings?.policy?.rank ?? "streak") === key}
+            disabled={!tn999 || pickSourceController.unavailable || selectedCount < 2} onChange={() => pickSourceController.save({ action: "policy", policy: { rank: key } })} />{label}
+        </Box>)}
+    </Box>
+    <GhPickPriorityControls policy={pickSourceController.settings?.policy ?? {}}
+      disabled={!tn999 || pickSourceController.unavailable} save={pickSourceController.save} waitingWins={waitingWins} />
     <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", mb: "6px" }}>
       <Box component="h2" sx={{ ...tagSx, m: 0, minWidth: 68, color: "#fff", background: "#1565c0" }}>마틴Z2</Box>
       {settings && <Box component="button" type="button" aria-pressed={settings.enabled} disabled={saving}

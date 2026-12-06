@@ -797,8 +797,7 @@ function GhRoundAmountTable({
           afterEntry={<GhExcelLineControl key={`${selectedSlotNo}:${replaying}`} disabled={pickSourceController.recentUnavailable} value={lineKeepRows} max={GRID_ROWS - 1} onChange={onLineKeepChange} />}
         />
       </Box>
-      <GhExcelPickFilters pickSourceController={pickSourceController} wildStrengths={roundState?.wild_strengths}
-        waitingWins={strategyCells[roundState?.round_num]?.pick_cycle?.wait_wins} />
+      <GhExcelPickFilters pickSourceController={pickSourceController} wildStrengths={roundState?.wild_strengths} />
       {patternDisplay ? <Box sx={{ width: amountGridWidth, maxWidth: "100%" }}><MartinBPatternBoard display={patternDisplay} /></Box> : <Box sx={{ display: "grid", gridTemplateRows: `repeat(${amountGridRowCount}, 31px)`, gridAutoFlow: "column", gridAutoColumns: "84px", gap: "2px" }}>
         {Array.from({ length: cellCount }, (_, idx) => {
           const held = isHeld(cells[idx]);
@@ -3216,7 +3215,8 @@ export default function GhUserGamePage() {
           </Box>
 
           {isAdmin && <GhLossStopStatus roundState={roundState} autoStatus={autoStatus} />}
-          {!replay.active && user && <GhFrontMartinSettings key={user.id ?? user.username} pickSourceController={pickSourceController} isGobhit={pickSourceController.settings?.source === "Gobhit"} segmentHold={roundState?.gh_segment_pause_state} />}
+          {!replay.active && user && <GhFrontMartinSettings key={user.id ?? user.username} pickSourceController={pickSourceController} waitingWins={roundState?.round_amount_table?.cells?.[roundState?.round_num]?.pick_cycle?.wait_wins}
+            isGobhit={pickSourceController.settings?.source === "Gobhit"} segmentHold={roundState?.gh_segment_pause_state} />}
 
           </>
         );
