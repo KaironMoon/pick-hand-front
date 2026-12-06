@@ -44,7 +44,7 @@ function PreviewCheck({ label, ariaLabel = label, color = "#fff", checked, onCha
 const pickFilters = ["D", "G", "T", "J", "61"];
 const additionalFilters = ["3J", "12", "P7", "B7", "3YJ", "32T", "DGT", "2J"];
 const tileLabels = [...pickFilters, ...additionalFilters, "", ""];
-const selectableFilters = [...pickFilters, "3J", "12", "P7", "B7", "2J"];
+const selectableFilters = [...pickFilters, "3J", "12", "P7", "B7", "DGT", "2J"];
 const wagerSideColors = { P: "#1565d8", B: "#f44336" };
 
 export function GhExcelStrategyTiles({ directions, sixOnePick, strategyStreaks }) {
