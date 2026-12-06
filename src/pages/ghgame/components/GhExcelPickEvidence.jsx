@@ -15,7 +15,7 @@ export function GhSixOneEvidence({ evidence }) {
   return <Box>
     <Typography variant="subtitle1" fontWeight={700}>61 계산 근거</Typography>
     <Typography variant="body2">
-      육매 {round}회차{reference ? ` · 기준 ${reference}회차 (${referenceResult})` : ""}
+      육매 {round}회차{evidence.skipped_tie_round && ` · 왼쪽 ${evidence.skipped_tie_round}회차 (T)`}{reference ? ` · 기준 ${reference}회차 (${referenceResult})` : ""}
     </Typography>
     <Typography variant="body2">{pick ? `반대 픽 ${pick}` : sixWaitReason[reason]}</Typography>
     {actual && <Typography variant="body2">실제 결과 {actual}{result ? ` · ${sixResults[result]}` : ""}</Typography>}

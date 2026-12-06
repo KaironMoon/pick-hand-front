@@ -191,6 +191,11 @@ const CELL_BG = {
   miss: "#ffeb3b",
 };
 
+const SIX_ONE_CELL_BG = {
+  hit: "#009746",
+  miss: "#dca900",
+};
+
 function hasRoundWager(strategyCell, actualCell, amountMode) {
   return amountMode === "actual"
     ? actualCell?.bet_placed
@@ -927,6 +932,8 @@ function GhBettingSummaryPanel({
     .map((item) => typeof item === "string" ? item : item?.actual)
     .filter((value) => value === "P" || value === "B" || value === "T");
   const normalizedResults = shoeResults.filter((value) => value !== "T");
+  let bigRoadRound = 0;
+  const beadLabels = shoeResults.map(side => side === "T" ? "T" : ++bigRoadRound);
   const counts = normalizedResults.reduce(
     (acc, value) => ({ ...acc, [value]: acc[value] + 1 }),
     { P: 0, B: 0 },
@@ -1140,13 +1147,15 @@ function GhBettingSummaryPanel({
         }}>
           {Array.from({ length: yukmaeBoardColumns * yukmaeBoardRows }, (_, idx) => {
             const value = shoeResults[idx];
-            const hasEvidence = Boolean(pickView?.six_one_rounds?.[idx]);
+            const evidence = pickView?.six_one_rounds?.[idx];
+            const hasEvidence = Boolean(evidence);
             return (
               <Box
                 key={idx}
                 sx={{
                   width: 27,
                   height: 27,
+                  backgroundColor: SIX_ONE_CELL_BG[evidence?.result],
                   borderRight: "1px solid #d6d9dd",
                   borderBottom: "1px solid #d6d9dd",
                   display: "flex",
@@ -1174,7 +1183,7 @@ function GhBettingSummaryPanel({
                     fontSize: 13,
                     fontWeight: "bold",
                   }}>
-                    {value}
+                    {beadLabels[idx]}
                   </Box>
                 )}
               </Box>
