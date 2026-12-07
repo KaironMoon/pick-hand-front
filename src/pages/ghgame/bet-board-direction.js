@@ -7,3 +7,7 @@ export const resolveBetBoardDirection = (roundState) => (
 export function planned41hDirection(cycle) {
   return cycle?.mode === "41-H" ? cycle.direction ?? null : null;
 }
+
+export function resultChipDirection(boardPick, cycle, automatic) {
+  return !automatic && cycle?.manual ? cycle.direction : boardPick;
+}

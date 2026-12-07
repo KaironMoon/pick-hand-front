@@ -8,9 +8,9 @@ import { autoTabId, reportAutoDiagnostic } from "@/services/auto-diagnostics";
 import { supportAdminUsername } from "@/services/gh-support-service";
 import autoService from "@/services/auto-service";
 import AutoStartDialog from "../t9game/components/AutoStartDialog";
-import GhStrategyBoard from "./components/GhStrategyBoard";
+import GhResultInputRow from "./components/GhResultInputRow";
+import GhRoundStrategyTable from "./components/GhRoundStrategyTable";
 import GhBetPauseControls from "./components/GhBetPauseControls";
-import GhBigRoad2 from "./components/GhBigRoad2";
 import MartinBPatternBoard from "./components/MartinBPatternBoard";
 import GhRoundBetDetailDialog from "./components/GhRoundBetDetailDialog";
 import { GhSixOneEvidence } from "./components/GhExcelPickEvidence";
@@ -30,13 +30,12 @@ import {
   shouldDisplayBetFailure,
   shouldDisplaySlotAutoError,
 } from "./auto-status";
-import { getRoundStateSubgameBasis } from "./subgame-basis.js";
 import { findGhSlotByNumber, findGhSlotReplacement } from "./slot-sync.js";
 import { claimOverallStopAlert } from "./overall-stop-alert";
 import { buildGoalStatusItems, formatGoalIndicator, formatGoalTarget } from "./goal-status.js";
 import { resolvePickMartinSummary } from "./pick-martin-summary.js";
 import { resolveSlotPnl } from "./slot-summary.js";
-import { planned41hDirection, resolveBetBoardDirection } from "./bet-board-direction.js";
+import { planned41hDirection, resolveBetBoardDirection, resultChipDirection } from "./bet-board-direction.js";
 import { createGameResponseGuard } from "../nc2game/game-response-guard.js";
 import { createStateRefreshQueue } from "./state-refresh-queue.js";
 import { createIncrementalView } from "./incremental-view.js";
@@ -277,12 +276,6 @@ const toggleBtnSx = {
   px: 1, py: 0.3, cursor: "pointer",
   display: "flex", alignItems: "center", justifyContent: "center", minWidth: 40,
   "&:hover": { opacity: 0.8 },
-};
-
-const controlBtnSx = {
-  border: "1px solid rgba(255,255,255,0.3)", borderRadius: 1,
-  px: 1.5, py: 0.5, backgroundColor: "background.paper",
-  "&:hover": { backgroundColor: "rgba(255,255,255,0.1)" },
 };
 
 const buildResultRows = ({
@@ -1211,9 +1204,7 @@ export default function GhUserGamePage() {
   const showAutoOnly = isAutoOnly && !showImpersonationAuto;
   const [searchParams, setSearchParams] = useSearchParams();
   const historyReplayGameId = searchParams.get("replayGameId");
-  const [collapsedPatterns, setCollapsedPatterns] = useState({});
   const [results, setResults] = useState([]);
-  const [globalhitData, setGlobalhitData] = useState([]);
   const [topGhSections, setTopGhSections] = useState([]);
   const [topNextRound, setTopNextRound] = useState(null);
   const [lscMatches, setLscMatches] = useState([]);
@@ -1233,11 +1224,6 @@ export default function GhUserGamePage() {
   const [roundStateUpper, setRoundStateUpper] = useState(null);
   const [betPauseBusy, setBetPauseBusy] = useState(false);
   const [roundStateLower, setRoundStateLower] = useState(null);
-  const ncRefControls = useMemo(() => ({
-    value: roundStateLower?.nc_ref_shoe_no ?? "",
-    setupValue: roundStateLower?.nc_ref_setup_game_seq ?? "랜덤",
-    readOnly: true,
-  }), [roundStateLower?.nc_ref_shoe_no, roundStateLower?.nc_ref_setup_game_seq]);
   const roundState = roundStateUpper;
   const martinBDisplay = roundState?.martin_b_display;
   const showMartinBBoard = showAutoOnly && !!martinBDisplay?.enabled;
@@ -1253,7 +1239,6 @@ export default function GhUserGamePage() {
   const [showNewConfirm, setShowNewConfirm] = useState(false);
   const [resumeGame, setResumeGame] = useState(null);
   const [userSummary, setUserSummary] = useState(null);
-  const [userMartinDashboard, setUserMartinDashboard] = useState(null);
   const [labSeqOpen, setLabSeqOpen] = useState(false);
   const [labHmPressed, setLabHmPressed] = useState(null); // "H" | "M" | null
   const [gameSlots, setGameSlots] = useState([]);
@@ -1336,7 +1321,9 @@ export default function GhUserGamePage() {
   const virtualBetRounds = roundState?.virtual_bets?.rounds || [];
   const gridResults = strategyResults.map((result, index) => ({
     ...result,
-    status: roundDisplayStatus(roundAmountCells[index], actualBetCells[index], amountViewMode),
+    status: roundAmountCells[index]?.pick_cycle?.manual
+      ? roundAmountCells[index].pick_summary?.result
+      : roundDisplayStatus(roundAmountCells[index], actualBetCells[index], amountViewMode),
   }));
   const grid = calculateGhCircleGrid(gridResults);
 
@@ -1393,7 +1380,8 @@ export default function GhUserGamePage() {
       ? nextAutoOrder?.bet_placed ? nextAutoOrder.bet_side : autoStatus.pending_direction
       : resolveBetBoardDirection(roundState)
     : plannedPick;
-  const pickImage = displayPick === "P" ? "/player.png" : displayPick === "B" ? "/banker.png" : "/wait.png";
+  const chipPick = resultChipDirection(displayPick, nextRealCell?.pick_cycle, autoResultInputLocked && !replay.active);
+  const pickImage = chipPick === "P" ? "/player.png" : chipPick === "B" ? "/banker.png" : "/wait.png";
 
   const applySavedRoundState = useCallback((data) => {
     const seq = data.seq || "";
@@ -1425,11 +1413,9 @@ export default function GhUserGamePage() {
     setConfig(data.config);
     setCumPnL(data.cum_pnl || { gh: 0, user_a: 0, user_z: 0, user_s: 0, allp: 0, allb: 0, fail: 0, hnh: 0, one: 0, two: 0, labouchere: 0 });
     applySavedRoundState(data);
-    setGlobalhitData(data.globalhit || []);
     setTopGhSections(data.top_gh_sections || []); setTopNextRound(data.top_next_round ?? null); setLscMatches(data.lsc_matches || []); setLscPick(data.lsc_pick ?? null); setRoundLscList(data.round_lsc_picks || []); setTwoPick(data.two_pick ?? null); setRoundTwoList(data.round_two_picks || []); setPicksSnapshot(data.picks_snapshot || null); setDecalPick(data.decal_pick ?? null); setShadowPick(data.shadow_pick ?? null); setDecalAxis(data.decal_axis ?? null); setShadowAxis(data.shadow_axis ?? null); setRoundDsList(data.round_decal_shadow || []);
     setBetData(data.bet ? { ...data.bet, user_martin: data.user_martin } : null);
     setUserSummary(data.user_summary || null);
-    setUserMartinDashboard(data.user_martin_dashboard || null);
   }, [applySavedRoundState]);
 
   const refreshGameSlots = useCallback(async () => {
@@ -1625,7 +1611,6 @@ export default function GhUserGamePage() {
           setResults([]);
           setBetData(null);
           setUserSummary(null);
-          setUserMartinDashboard(null);
           setRoundStateUpper(null);
           setRoundStateLower(null);
           setRejectMsg(err.response?.data?.detail || "이 게임은 복원할 수 없습니다.");
@@ -1639,6 +1624,26 @@ export default function GhUserGamePage() {
       }
     });
   }, [applyGameData, queueStateRefresh, refreshGameSlots]);
+
+  const selectManualStrategy = async (round, strategy, direction) => {
+    if (!isAdmin || !gameId || replay.active || inputLocked || slotBusy || processingRef.current) return;
+    processingRef.current = true;
+    setProcessing(true);
+    try {
+      await apiCaller.put(GH_GAMES_API.MANUAL_STRATEGY(gameId), {
+        round, strategy, direction, shoe_count: roundState.excel_pick_view.six_one_rounds.length,
+      });
+      await restoreGame(gameId);
+    } catch (err) {
+      setRejectMsg(err.response?.data?.detail || "수동 픽을 저장하지 못했습니다.");
+      if (err.response?.status === 409) {
+        await Promise.all([restoreGame(gameId), refreshGameSlots().catch(() => {})]);
+      }
+    } finally {
+      processingRef.current = false;
+      setProcessing(false);
+    }
+  };
 
   const updateBetPause = async (mode) => {
     if (!gameId || betPauseBusy || replay.active) return;
@@ -2068,11 +2073,9 @@ export default function GhUserGamePage() {
           : r)));
       }
       setCumPnL({ gh: data.cum_pnl.gh, user_a: data.cum_pnl.user_a || 0, user_z: data.cum_pnl.user_z || 0, user_s: data.cum_pnl.user_s || 0, allp: data.cum_pnl.allp || 0, allb: data.cum_pnl.allb || 0, fail: data.cum_pnl.fail || 0, hnh: data.cum_pnl.hnh || 0, one: data.cum_pnl.one || 0, two: data.cum_pnl.two || 0, labouchere: data.cum_pnl.labouchere || 0 });
-      setGlobalhitData(data.globalhit || []);
       setTopGhSections(data.top_gh_sections || []); setTopNextRound(data.top_next_round ?? null); setLscMatches(data.lsc_matches || []); setLscPick(data.lsc_pick ?? null); setRoundLscList(data.round_lsc_picks || []); setTwoPick(data.two_pick ?? null); setRoundTwoList(data.round_two_picks || []); setPicksSnapshot(data.picks_snapshot || null); setRoundStateUpper(data.round_state_upper || null); setRoundStateLower(data.round_state_lower || null); setDecalPick(data.decal_pick ?? null); setShadowPick(data.shadow_pick ?? null); setDecalAxis(data.decal_axis ?? null); setShadowAxis(data.shadow_axis ?? null); setRoundDsList(data.round_decal_shadow || []);
       setBetData(data.bet ? { ...data.bet, user_martin: data.user_martin } : null);
       setUserSummary(data.user_summary || null);
-      setUserMartinDashboard(data.user_martin_dashboard || null);
       checkGoalAlert(data.user_summary, data.round_state_upper?.strategy_goals);
       showOverallStopAlert(
         gameId,
@@ -2144,11 +2147,9 @@ export default function GhUserGamePage() {
         setResults(results.slice(0, -1));
       }
       setCumPnL(data.cum_pnl || { gh: 0, user_a: 0, user_z: 0, user_s: 0, allp: 0, allb: 0, fail: 0, hnh: 0, one: 0, two: 0, labouchere: 0 });
-      setGlobalhitData(data.globalhit || []);
       setTopGhSections(data.top_gh_sections || []); setTopNextRound(data.top_next_round ?? null); setLscMatches(data.lsc_matches || []); setLscPick(data.lsc_pick ?? null); setRoundLscList(data.round_lsc_picks || []); setTwoPick(data.two_pick ?? null); setRoundTwoList(data.round_two_picks || []); setPicksSnapshot(data.picks_snapshot || null); setRoundStateUpper(data.round_state_upper || null); setRoundStateLower(data.round_state_lower || null); setDecalPick(data.decal_pick ?? null); setShadowPick(data.shadow_pick ?? null); setDecalAxis(data.decal_axis ?? null); setShadowAxis(data.shadow_axis ?? null); setRoundDsList(data.round_decal_shadow || []);
       setBetData(data.bet ? { ...data.bet, user_martin: data.user_martin } : null);
       setUserSummary(data.user_summary || null);
-      setUserMartinDashboard(data.user_martin_dashboard || null);
     } catch (err) {
       if (err.code === "GH_VIEW_RESYNC") {
         incrementalViewRef.current.reset();
@@ -2170,8 +2171,6 @@ export default function GhUserGamePage() {
     setCumPnL({ gh: 0, user_a: 0, user_z: 0, user_s: 0, allp: 0, allb: 0, fail: 0, hnh: 0, one: 0, two: 0, labouchere: 0 });
     setBetData(null);
     setUserSummary(null);
-    setUserMartinDashboard(null);
-    setGlobalhitData([]);
     setTopGhSections([]);
     setTopNextRound(null);
     setPicksSnapshot(null);
@@ -2629,6 +2628,73 @@ export default function GhUserGamePage() {
           ? "현재 요청을 처리 중입니다"
           : "종료할 게임 슬롯이 없습니다";
 
+  const resultInputRow = (
+    <GhResultInputRow currentTurn={currentTurn} results={results} tieColor={GH_TIE_COLOR}
+      pickImage={pickImage} displayPick={chipPick} disabled={!gameId || inputLocked || slotBusy}
+      autoLocked={autoResultInputLocked} deleteDisabled={!results.length || processing || replay.active || slotBusy || !gameId}
+      onInput={handleInput} onDelete={handleDeleteOne} />
+  );
+
+  const bigRoad = !showAutoOnly && (
+    <Box
+      role="img"
+      aria-label="글로벌히트 빅로드"
+      sx={{
+        display: "grid",
+        gridTemplateColumns: `repeat(${GRID_COLS}, ${isMobile ? 16 : 26}px)`,
+        gridTemplateRows: `repeat(${GRID_ROWS}, ${isMobile ? 16 : 26}px)`,
+        gap: "1px", backgroundColor: "#42474c",
+        border: "1px solid #616161", width: "fit-content",
+      }}
+    >
+      {grid.map((row, rowIndex) =>
+        row.map((cell, colIndex) => {
+          const showLine = rowIndex === lineKeepRows;
+          const virtualBet = cell && virtualOnlyWager(
+            virtualBetRounds[cell.idx], roundAmountCells[cell.idx], actualBetCells[cell.idx], amountViewMode,
+          );
+          const isLscMatch = cell && Array.isArray(lscMatches) && lscMatches.some(
+            (m) => cell.idx >= m.start && cell.idx < m.end
+          );
+          const isAxis = cell && (
+            (decalAxis && cell.idx >= decalAxis[0] && cell.idx < decalAxis[1]) ||
+            (shadowAxis && cell.idx >= shadowAxis[0] && cell.idx < shadowAxis[1])
+          );
+          const triSize = isMobile ? 7 : 10;
+          return (
+            <Box
+              key={`${rowIndex}-${colIndex}`}
+              sx={{
+                display: "flex", alignItems: "center", justifyContent: "center",
+                backgroundColor: cell ? (CELL_BG[cell.status] || "#000") : "#000",
+                ...(showLine && { borderTop: "2px solid #87ceeb" }),
+                position: "relative",
+              }}
+            >
+              {isLscMatch && (
+                <Box sx={{
+                  position: "absolute", top: 0, left: 0,
+                  width: 0, height: 0,
+                  borderTop: `${triSize}px solid ${LSC_COLOR}`,
+                  borderRight: `${triSize}px solid transparent`,
+                }} />
+              )}
+              {isAxis && (
+                <Box sx={{
+                  position: "absolute", bottom: 0, left: 0,
+                  width: 0, height: 0,
+                  borderBottom: `${triSize}px solid ${DS_COLOR}`,
+                  borderRight: `${triSize}px solid transparent`,
+                }} />
+              )}
+              {cell && <GhCircle type={cell.type} filled={true} size={isMobile ? 12 : 22} label={cell.idx + 1} ringColor={CELL_BG[virtualBet?.status]} />}
+            </Box>
+          );
+        })
+      )}
+    </Box>
+  );
+
   return (
     <Box sx={{
       p: isMobile ? 0.75 : 1.5, color: "#edf1f5", backgroundColor: "#000",
@@ -2684,63 +2750,7 @@ export default function GhUserGamePage() {
         </Box>
       ) : (
       <Box sx={{ maxWidth: "100%", overflowX: "auto", mb: "15px" }}>
-      <Box
-        role="img"
-        aria-label="글로벌히트 빅로드"
-        sx={{
-          display: "grid",
-          gridTemplateColumns: `repeat(${GRID_COLS}, ${isMobile ? 16 : 26}px)`,
-          gridTemplateRows: `repeat(${GRID_ROWS}, ${isMobile ? 16 : 26}px)`,
-          gap: "1px", backgroundColor: "#42474c",
-          border: "1px solid #616161", width: "fit-content",
-        }}
-      >
-        {grid.map((row, rowIndex) =>
-          row.map((cell, colIndex) => {
-            const showLine = rowIndex === lineKeepRows;
-            const virtualBet = cell && virtualOnlyWager(
-              virtualBetRounds[cell.idx], roundAmountCells[cell.idx], actualBetCells[cell.idx], amountViewMode,
-            );
-            const isLscMatch = cell && Array.isArray(lscMatches) && lscMatches.some(
-              (m) => cell.idx >= m.start && cell.idx < m.end
-            );
-            const isAxis = cell && (
-              (decalAxis && cell.idx >= decalAxis[0] && cell.idx < decalAxis[1]) ||
-              (shadowAxis && cell.idx >= shadowAxis[0] && cell.idx < shadowAxis[1])
-            );
-            const triSize = isMobile ? 7 : 10;
-            return (
-              <Box
-                key={`${rowIndex}-${colIndex}`}
-                sx={{
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  backgroundColor: cell ? (CELL_BG[cell.status] || "#000") : "#000",
-                  ...(showLine && { borderTop: "2px solid #87ceeb" }),
-                  position: "relative",
-                }}
-              >
-                {isLscMatch && (
-                  <Box sx={{
-                    position: "absolute", top: 0, left: 0,
-                    width: 0, height: 0,
-                    borderTop: `${triSize}px solid ${LSC_COLOR}`,
-                    borderRight: `${triSize}px solid transparent`,
-                  }} />
-                )}
-                {isAxis && (
-                  <Box sx={{
-                    position: "absolute", bottom: 0, left: 0,
-                    width: 0, height: 0,
-                    borderBottom: `${triSize}px solid ${DS_COLOR}`,
-                    borderRight: `${triSize}px solid transparent`,
-                  }} />
-                )}
-                {cell && <GhCircle type={cell.type} filled={true} size={isMobile ? 12 : 22} label={cell.idx + 1} ringColor={CELL_BG[virtualBet?.status]} />}
-              </Box>
-            );
-          })
-        )}
-      </Box>
+        {bigRoad}
       </Box>
 
       )}
@@ -2775,17 +2785,6 @@ export default function GhUserGamePage() {
             // 구 디자인 토큰
             const tagSx = (bg) => ({ borderRadius: 1, px: 0.5, py: 0, backgroundColor: bg, display: "flex", alignItems: "center", justifyContent: "center", minWidth: 44, height: 20 });
             const fieldSx = { border: "1px solid #424b55", borderRadius: 0.5, backgroundColor: "#0b0f14", px: 1, py: 0.2, minWidth: 102, height: 24, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 0.5 };
-            const turnBoxSx = { width: 40, height: 40, border: "2px solid rgba(255,255,255,0.3)", borderRadius: 1, backgroundColor: "#333", display: "flex", alignItems: "center", justifyContent: "center" };
-            const pbBtnSx = (bg) => ({
-              width: 48, height: 48, borderRadius: "7px", backgroundColor: bg,
-              display: "flex", alignItems: "center", justifyContent: "center",
-              color: "#fff", fontSize: 24, fontWeight: "bold",
-              cursor: inputLocked ? "not-allowed" : "pointer",
-              opacity: inputLocked ? 0.4 : 1, pointerEvents: inputLocked ? "none" : "auto",
-              "&:hover": { opacity: inputLocked ? 0.4 : 0.85 },
-              "&:active": { transform: "scale(0.95)" },
-            });
-            const ctrlBtnSx = (borderColor, fg) => ({ ...controlBtnSx, border: `2px solid ${borderColor}`, color: fg || "#fff", display: "flex", alignItems: "center", justifyContent: "center", minWidth: 50 });
             const compactBtnSx = (borderColor, fg = "#fff") => ({
               width: 32,
               minWidth: 32,
@@ -3043,59 +3042,7 @@ export default function GhUserGamePage() {
                   );
                 })()}
 
-                {/* 행2: 회차 + P/B 결과 입력 + 횟수 + del + 픽 */}
-                <Box sx={{ display: "grid", gridTemplateColumns: "40px 48px 38px 48px 38px 50px 48px", alignItems: "center", gap: "8px" }}>
-                  <Box component="button" type="button" disabled={!gameId || inputLocked}
-                    aria-label={`${currentTurn}회차 타이 결과 입력`}
-                    title={autoResultInputLocked ? "오토를 먼저 정지해주세요." : "타이 결과 입력"}
-                    onClick={() => handleInput("T")}
-                    sx={{
-                      ...turnBoxSx, backgroundColor: GH_TIE_COLOR, color: "#fff", boxSizing: "border-box",
-                      p: 0, fontSize: 16, fontWeight: 700, cursor: "pointer",
-                      "&:hover:not(:disabled)": { filter: "brightness(1.12)" },
-                      "&:focus-visible": { outline: "2px solid #fff", outlineOffset: 2 },
-                      "&:disabled": { opacity: 0.4, cursor: "not-allowed" },
-                    }}>
-                    {currentTurn}
-                  </Box>
-                  {(() => {
-                    const pCount = results.filter((r) => r.value === "P").length;
-                    const bCount = results.filter((r) => r.value === "B").length;
-                    const tot = pCount + bCount;
-                    const pBlink = tot > 0 && pCount / tot >= 0.6;
-                    const bBlink = tot > 0 && bCount / tot >= 0.6;
-                    const blinkSx = { animation: "pbBlink 0.8s infinite", "@keyframes pbBlink": { "0%, 100%": { opacity: 1 }, "50%": { opacity: 0.3 } } };
-                    return (
-                      <>
-                        <Box component="button" type="button" disabled={inputLocked} aria-label="P 결과 입력" title={autoResultInputLocked ? "오토를 먼저 정지해주세요." : undefined} sx={{ ...pbBtnSx("#1565c0"), border: 0, p: 0 }} onClick={() => handleInput("P")}>P</Box>
-                        <Box sx={{ ...turnBoxSx, width: 38, height: 38, ...(pBlink ? blinkSx : {}) }}>
-                          <Typography variant="body2" sx={{ fontWeight: "bold", fontSize: 14 }}>{pCount}</Typography>
-                        </Box>
-                        <Box component="button" type="button" disabled={inputLocked} aria-label="B 결과 입력" title={autoResultInputLocked ? "오토를 먼저 정지해주세요." : undefined} sx={{ ...pbBtnSx("#f44336"), border: 0, p: 0 }} onClick={() => handleInput("B")}>B</Box>
-                        <Box sx={{ ...turnBoxSx, width: 38, height: 38, ...(bBlink ? blinkSx : {}) }}>
-                          <Typography variant="body2" sx={{ fontWeight: "bold", fontSize: 14 }}>{bCount}</Typography>
-                        </Box>
-                      </>
-                    );
-                  })()}
-                  {(() => {
-                    const enabled = results.length > 0 && !processing && !replay.active;
-                    return (
-                      <Box
-                        onClick={enabled ? handleDeleteOne : undefined}
-                        sx={{ ...ctrlBtnSx("rgba(255,255,255,0.3)", "#666"), cursor: processing ? "not-allowed" : enabled ? "pointer" : "default", opacity: processing ? 0.4 : enabled ? 1 : 0.4, pointerEvents: processing ? "none" : "auto" }}
-                      >
-                        <Typography variant="caption" sx={{ fontSize: 13 }}>del</Typography>
-                      </Box>
-                    );
-                  })()}
-                  <Box
-                    component="img"
-                    src={pickImage}
-                    alt={displayPick === "P" ? "다음 픽 P" : displayPick === "B" ? "다음 픽 B" : "다음 픽 대기"}
-                    sx={{ width: 48, height: 48, objectFit: "contain", flexShrink: 0, border: "2px solid #fff", borderRadius: "50%", boxSizing: "border-box" }}
-                  />
-                </Box>
+                {resultInputRow}
 
               </Box>
           <GhBettingSummaryPanel
@@ -3483,344 +3430,11 @@ export default function GhUserGamePage() {
         </DialogActions>
       </Dialog>
 
-      {/* ===== 어드민 전용: 대시보드 + 글로벌히트 상세 ===== */}
-      {isAdmin && (() => {
-        const gh = betData?.globalhit;
-        const combined = betData?.combined;
-        const combinedDir = combined?.direction || "wait";
-        const dirColor = combinedDir === "P" ? "#1565c0" : combinedDir === "B" ? "#f44336" : "#888";
-        const dc = { border: "1px solid #555", padding: isMobile ? "2px 4px" : "3px 12px", fontSize: isMobile ? 8 : 10, textAlign: "center", whiteSpace: "nowrap" };
-        const dcB = { ...dc, fontWeight: "bold" };
-        const ghPatterns = ["PPP", "BBB", "PBP", "BPB", "PPB", "BBP", "PBB", "BPP"];
-        const getPatSec = (pat, sec) => {
-          const d = gh?.details?.find((x) => x.pattern === pat && x.group === sec + 1);
-          return d ? d.amount : 0;
-        };
-        const ghHasBet = (gh?.P || 0) + (gh?.B || 0) > 0;
-
-        return (
-          <details>
-            <Box component="summary" sx={{ cursor: "pointer", py: 1 }}>하단 상세</Box>
-            {roundStateLower && <>
-              {/* ===== 어드민 전용 하단 전략별 현황 전광판 ===== */}
-              <GhStrategyBoard
-                roundState={roundStateLower}
-              />
-
-              {/* ===== 어드민 전용 하단 빅로드2 ===== */}
-              <GhBigRoad2
-                roundState={roundStateLower}
-                subgameBasis={getRoundStateSubgameBasis(roundStateLower)}
-                ncRefShoes={roundStateLower?.nc_ref_shoes}
-                ncRefShoeNo={roundStateLower?.nc_ref_shoe_no}
-                ncRefControls={ncRefControls}
-                actualSeq={strategyResults.map((r) => r.value).join("")}
-              />
-            </>}
-            {/* 상단 요약 바 — 마틴A / 마틴Z 분리 */}
-            {!isMobile && (() => {
-              const umA = betData?.user_martin?.martin_a;
-              const umZ = betData?.user_martin?.martin_z;
-              const aDirRaw = umA?.direction || "wait";
-              const zDirRaw = umZ?.direction || "wait";
-              const fADir = aDirRaw;
-              const fAColor = fADir === "P" ? "#1565c0" : fADir === "B" ? "#f44336" : "#888";
-              const fZDir = zDirRaw;
-              const fZColor = fZDir === "P" ? "#1565c0" : fZDir === "B" ? "#f44336" : "#888";
-              const umAHasBet = (umA?.amount || 0) > 0;
-              const umZHasBet = (umZ?.amount || 0) > 0;
-              const barSx = { border: "1px solid rgba(255,255,255,0.3)", borderRadius: 2, px: 2, py: 0.3, display: "flex", alignItems: "center", justifyContent: "space-between", flex: 1 };
-              return (
-                <Box sx={{ display: "flex", gap: 0.5, mb: 0.5 }}>
-                  <Box sx={{ ...barSx, minWidth: 0, justifyContent: "center" }}>
-                    <Typography variant="caption" sx={{ fontSize: 11, fontWeight: "bold", color: fAColor }}>{`formal(${fADir})`}</Typography>
-                  </Box>
-                </Box>
-              );
-            })()}
-
-            {/* 배팅 상황판 — 마틴A / 마틴Z 각각 독립 테이블 (유저 마틴 대시보드 데이터) */}
-            {(() => {
-              const umA = betData?.user_martin?.martin_a;
-              const umZ = betData?.user_martin?.martin_z;
-              const dashA = userMartinDashboard?.martin_a;
-              const dashZ = userMartinDashboard?.martin_z;
-              const martinTable = (label, um, labelColor, dash, isUnified) => {
-                const mDir = um?.direction || "wait";
-                const mAmt = um?.amount || 0;
-                const mP = mDir === "P" ? mAmt : 0;
-                const mB = mDir === "B" ? mAmt : 0;
-                // 방향은 서버가 내려준 mDir 그대로 사용 (프론트 금액비교 제거)
-                const fDir = mDir;
-                const fColor = fDir === "P" ? "#1565c0" : fDir === "B" ? "#f44336" : "#888";
-                const mHasBet = mAmt > 0;
-                const mDimStyle = mHasBet ? {} : { filter: "grayscale(100%)", opacity: 0.7 };
-                const amounts = dash?.amounts || [];
-                const stepMin = dash?.step_min || 1;
-                const stepMax = dash?.step_max || 20;
-                const unifiedStep = isUnified ? (dash?.step || stepMin) : null;
-                const patternSteps = !isUnified ? (dash?.steps || {}) : {};
-                const getStepAmt = (pat, sec) => {
-                  const key = `${pat}-${sec + 1}`;
-                  const step = isUnified ? unifiedStep : (patternSteps[key] || stepMin);
-                  const idx = step - 1;
-                  const amt = dash?.bet_type === "labouchere"
-                    ? (isUnified ? dash.current_amount : dash.current_amounts?.[key]) ?? 0
-                    : (idx >= 0 && idx < amounts.length) ? amounts[idx] : 0;
-                  const detail = betData?.globalhit?.details?.find((d) => d.pattern === pat && d.group === sec + 1);
-                  const predict = detail?.direction || null;
-                  return { step, amt, predict };
-                };
-                // 전체에서 가장 높은 단계 셀 찾기
-                let maxStepKey = null;
-                let maxStepVal = stepMin;
-                if (!isUnified && ghPatterns) {
-                  ghPatterns.forEach((pat) => {
-                    [0, 1, 2].forEach((sec) => {
-                      const { step } = getStepAmt(pat, sec);
-                      if (step > maxStepVal) { maxStepVal = step; maxStepKey = `${pat}-${sec + 1}`; }
-                    });
-                  });
-                }
-                return (
-                  <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1, mb: 0.5 }}>
-                  <Box>
-                  <table style={{ borderCollapse: "collapse", width: "fit-content", marginBottom: 4 }}>
-                    <tbody>
-                      <tr>
-                        <td style={{ ...dcB, color: fColor }}>{`formal(${fDir})`}</td>
-                        <td style={{ ...dcB, color: labelColor, ...mDimStyle }}>{label}</td>
-                        <td style={{ ...dc, color: "#1565c0", ...mDimStyle }}>{`${mP.toLocaleString()}P`}</td>
-                        <td style={{ ...dc, color: "#f44336", ...mDimStyle }}>{`${mB.toLocaleString()}P`}</td>
-                        <td style={{ ...dcB, color: "#fff" }}>{currentTurn}</td>
-                        {Array.from({ length: 8 }, (_, i) => <td key={i} style={{ ...dc }}></td>)}
-                      </tr>
-                      {dash && [[ghPatterns[0], ghPatterns[1]], [ghPatterns[2], ghPatterns[3]], [ghPatterns[4], ghPatterns[5]], [ghPatterns[6], ghPatterns[7]]].map((pair, ri) => (
-                        <tr key={`gh-${ri}`}>
-                          {pair.map((pat, pi) => (
-                            <React.Fragment key={pat}>
-                              {pi > 0 && <td style={{ ...dc, width: 8 }}></td>}
-                              {[0, 1, 2].map((sec) => {
-                                const { step, amt, predict } = getStepAmt(pat, sec);
-                                const isActive = step > stepMin;
-                                const isBetting = !!predict;
-                                const dimStyle = isBetting ? {} : { filter: "grayscale(100%)", opacity: 0.5 };
-                                const predictColor = predict === "P" ? "#1565c0" : predict === "B" ? "#f44336" : "#888";
-                                return (
-                                  <React.Fragment key={`${pat}-${sec}`}>
-                                    <td style={{ ...dc, ...dimStyle }}>
-                                      {pat.split("").map((c, ci) => (
-                                        <span key={ci} style={{ color: c === "P" ? "#1565c0" : "#f44336", fontWeight: "bold" }}>{c}</span>
-                                      ))}
-                                      <span style={{ fontSize: 9 }}>({sec + 1}sc)</span>
-                                    </td>
-                                    <td style={{ ...dc, ...dimStyle, ...(isActive && isBetting && { color: "#ffeb3b", fontWeight: "bold" }) }}>
-                                      {predict && <span style={{ color: predictColor, fontWeight: "bold", marginRight: 2 }}>{predict}</span>}
-                                      {`${amt.toLocaleString()}P`}
-                                      {isActive && <span style={{ fontSize: 8, marginLeft: 2 }}>{step}S</span>}
-                                    </td>
-                                  </React.Fragment>
-                                );
-                              })}
-                            </React.Fragment>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  </Box>
-                  </Box>
-                );
-              };
-              /* ── 마틴Z 간소화: 단계 + 금액만 표시 ── */
-              const martinZSimple = () => {
-                if (!umZ && !dashZ) return null;
-                const mDir = umZ?.direction || "wait";
-                const mAmt = umZ?.amount || 0;
-                const mP = mDir === "P" ? mAmt : 0;
-                const mB = mDir === "B" ? mAmt : 0;
-                // 방향은 서버가 내려준 mDir 그대로 사용 (프론트 금액비교 제거)
-                const fDir = mDir;
-                const fColor = fDir === "P" ? "#1565c0" : fDir === "B" ? "#f44336" : "#888";
-                const mHasBet = mAmt > 0;
-                const mDimStyle = mHasBet ? {} : { filter: "grayscale(100%)", opacity: 0.7 };
-                const amounts = dashZ?.amounts || [];
-                const stepMin = dashZ?.step_min || 1;
-                const curStep = dashZ?.step || stepMin;
-                const curAmt = (curStep >= 1 && curStep <= amounts.length) ? amounts[curStep - 1] : 0;
-                return (
-                  <Box sx={{ mb: 0.5 }}>
-                    <table style={{ borderCollapse: "collapse", width: "fit-content" }}>
-                      <tbody>
-                        <tr>
-                          <td style={{ ...dcB, color: fColor }}>{`formal(${fDir})`}</td>
-                          <td style={{ ...dcB, color: "#c62828", ...mDimStyle }}>{roundState?.martin_z_variant === "z2" ? "마틴Z2" : "마틴Z"}</td>
-                          <td style={{ ...dc, color: "#1565c0", ...mDimStyle }}>{`${mP.toLocaleString()}P`}</td>
-                          <td style={{ ...dc, color: "#f44336", ...mDimStyle }}>{`${mB.toLocaleString()}P`}</td>
-                          <td style={{ ...dcB, color: "#fff" }}>{currentTurn}</td>
-                          <td style={{ ...dcB, color: "#ffeb3b" }}>{`${curStep}S`}</td>
-                          <td style={{ ...dc, color: "#ffeb3b", fontWeight: "bold" }}>{`${curAmt.toLocaleString()}P`}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </Box>
-                );
-              };
-              return (
-                <>
-                  {martinTable("마틴A", umA, "#1565c0", dashA, false)}
-                  {martinZSimple()}
-                </>
-              );
-            })()}
-
-
-            {/* GlobalHit 패턴별 상세 — 마틴A / 마틴Z 독립 블록 */}
-            {(() => {
-              const cellSize = 20;
-              const colsPerRow = 30;
-              const totalCols = colsPerRow + 2;
-              const GH_CELL_BG = { hit: "#00e676", wait: "#fff" };
-              const tdStyleFn = (status) => ({
-                width: cellSize, height: cellSize, border: "1px solid #555", padding: 0, textAlign: "center",
-                backgroundColor: status ? (GH_CELL_BG[status] || "#333") : "#333",
-              });
-
-              const dashA = userMartinDashboard?.martin_a;
-              const dashZ = userMartinDashboard?.martin_z;
-
-              const getStepAmt = (pat, gi, dash, isUnified) => {
-                if (dash) {
-                  const key = `${pat}-${gi + 1}`;
-                  const stepMin = dash.step_min || 1;
-                  const step = isUnified ? (dash.step || stepMin) : (dash.steps?.[key] || stepMin);
-                  const idx = step - 1;
-                  const amounts = dash.amounts || [];
-                  const amt = (idx >= 0 && idx < amounts.length) ? amounts[idx] : 0;
-                  return { step, amt, stepMin };
-                }
-                // 유저 설정 없으면 0단계 — 단계 진행 안 함
-                return { step: 0, amt: 0, stepMin: 0 };
-              };
-
-              const renderPatternBlock = (label, labelColor, dash, isUnified) => {
-                // 전체에서 가장 높은 단계 셀 찾기 (동율 포함)
-                const topKeys = new Set();
-                let topStep = dash?.step_min || 1;
-                if (!isUnified && dash?.steps) {
-                  Object.entries(dash.steps).forEach(([k, v]) => {
-                    if (v > topStep) { topStep = v; topKeys.clear(); topKeys.add(k); }
-                    else if (v === topStep && v > (dash?.step_min || 1)) { topKeys.add(k); }
-                  });
-                }
-                return (
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-                  <Box sx={{ backgroundColor: labelColor, borderRadius: 1, px: 1, py: 0.3, width: "fit-content" }}>
-                    <Typography variant="caption" sx={{ fontSize: 11, fontWeight: "bold", color: "#fff" }}>{label}</Typography>
-                  </Box>
-                  {globalhitData.map((patData) => {
-                    const pat = patData.pattern;
-                    const circleStyle = (charIdx) => ({
-                      width: cellSize - 2, height: cellSize - 2, borderRadius: "50%",
-                      backgroundColor: pat[charIdx % pat.length] === "P" ? "#1565c0" : "#f44336",
-                      display: "inline-flex", alignItems: "center", justifyContent: "center",
-                      color: "#fff", fontSize: 9, fontWeight: "bold",
-                    });
-                    const collapseKey = `${label}-${pat}`;
-                    return (
-                      <Box key={pat}>
-                        <Box
-                          onClick={() => setCollapsedPatterns((prev) => ({ ...prev, [collapseKey]: !prev[collapseKey] }))}
-                          sx={{
-                            display: "flex", alignItems: "center", gap: 0.5, mb: 0.3,
-                            border: "1px solid rgba(255,255,255,0.2)", backgroundColor: "background.paper",
-                            px: 0.5, py: 0.3, cursor: "pointer",
-                            "&:hover": { backgroundColor: "rgba(255,255,255,0.05)" },
-                          }}
-                        >
-                          <Box sx={{ border: "1px solid rgba(255,255,255,0.3)", px: 1, py: 0.2 }}>
-                            <Typography variant="caption" sx={{ fontSize: 11, fontWeight: "bold" }}>
-                              {pat.split("").map((c, ci) => (
-                                <Typography key={ci} component="span" sx={{ color: c === "P" ? "#1565c0" : "#f44336", fontWeight: "bold", fontSize: 11 }}>{c}</Typography>
-                              ))}
-                              <Typography component="span" sx={{ fontSize: 10, color: "text.secondary" }}>(123)</Typography>
-                            </Typography>
-                          </Box>
-                          <Box sx={{ border: "1px solid rgba(255,255,255,0.3)", px: 0.8, py: 0.2 }}>
-                            <Typography variant="caption" sx={{ fontSize: 10 }}>{results.length}</Typography>
-                          </Box>
-                          {patData.groups.map((g, gi) => {
-                            const { step, amt, stepMin } = getStepAmt(pat, gi, dash, isUnified);
-                            const isActive = step > (stepMin || 1);
-                            return (
-                              <Box key={gi} sx={{ display: "flex", gap: 0.3, ml: gi > 0 ? 1 : 0 }}>
-                                <Box sx={{ border: "1px solid rgba(255,255,255,0.3)", px: 0.6, py: 0.2 }}>
-                                  <Typography variant="caption" sx={{ fontSize: 10, ...(topKeys.has(`${pat}-${gi + 1}`) && { color: "#ffeb3b", fontWeight: "bold", animation: "blink 1s infinite" }) }}>SC{gi + 1}</Typography>
-                                </Box>
-                                <Box sx={{ border: "1px solid rgba(255,255,255,0.3)", px: 0.6, py: 0.2 }}>
-                                  <Typography variant="caption" sx={{ fontSize: 10, ...(isActive && { color: "#f44336", fontWeight: "bold" }) }}>{step}S</Typography>
-                                </Box>
-                                <Box sx={{ border: "1px solid rgba(255,255,255,0.3)", px: 0.8, py: 0.2 }}>
-                                  <Typography variant="caption" sx={{ fontSize: 10, ...(isActive && { color: "#ffeb3b", fontWeight: "bold" }) }}>{amt.toLocaleString()}P</Typography>
-                                </Box>
-                              </Box>
-                            );
-                          })}
-                          <Box sx={{ flexGrow: 1 }} />
-                        </Box>
-                        {collapsedPatterns[collapseKey] && (
-                          <table style={{ borderCollapse: "collapse", borderSpacing: 0 }}>
-                            <tbody>
-                              {patData.groups.map((group, gi) => {
-                                const row1 = group.row1;
-                                const row2 = group.row2;
-                                return [
-                                  gi > 0 && <tr key={`${gi}-gap`}><td colSpan={totalCols} style={{ height: 4, padding: 0 }} /></tr>,
-                                  <tr key={`${gi}-0`}>
-                                    {Array.from({ length: totalCols }, (_, colIdx) => {
-                                      const dataIdx = colIdx - gi;
-                                      const hasData = dataIdx >= 0 && dataIdx < row1.length;
-                                      const isEmpty = colIdx < gi;
-                                      const item = hasData ? row1[dataIdx] : null;
-                                      const roundNum = item?.round;
-                                      const isGroupEnd = hasData && (roundNum - gi) % 3 === 0;
-                                      const base = hasData ? tdStyleFn(item.status) : (isEmpty ? tdStyleFn(null) : { width: cellSize, height: cellSize, border: "none", padding: 0 });
-                                      const style = { ...base, ...(hasData && isGroupEnd && { borderRight: "2px solid #aaa" }) };
-                                      return <td key={colIdx} style={style}>{hasData && <div style={circleStyle(roundNum - 1)}>{roundNum}</div>}</td>;
-                                    })}
-                                  </tr>,
-                                  <tr key={`${gi}-1`}>
-                                    {Array.from({ length: totalCols }, (_, colIdx) => {
-                                      const hasData = colIdx < row2.length;
-                                      const item = hasData ? row2[colIdx] : null;
-                                      const roundNum = item?.round;
-                                      const isGroupEnd = hasData && (roundNum - gi) % 3 === 0;
-                                      const base = hasData ? tdStyleFn(item.status) : { width: cellSize, height: cellSize, border: "none", padding: 0 };
-                                      const style = { ...base, ...(hasData && isGroupEnd && { borderRight: "2px solid #aaa" }) };
-                                      return <td key={colIdx} style={style}>{hasData && <div style={circleStyle(roundNum - 1)}>{roundNum}</div>}</td>;
-                                    })}
-                                  </tr>,
-                                ];
-                              })}
-                            </tbody>
-                          </table>
-                        )}
-                      </Box>
-                    );
-                  })}
-                </Box>
-              );
-              };
-
-              return (
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                  {renderPatternBlock("마틴A", "#1565c0", dashA, false)}
-                </Box>
-              );
-            })()}
-          </details>
-        );
-      })()}
+      {isAdmin && roundState?.strategy_table && (
+        <GhRoundStrategyTable table={roundState.strategy_table} bigRoad={bigRoad}
+          mode={replay.active ? "리플레이" : autoResultInputLocked ? "자동" : "수동"}
+          disabled={!gameId || inputLocked || slotBusy} onSelect={selectManualStrategy} resultInputRow={resultInputRow} />
+      )}
 
       <Dialog open={goalDialog.open} onClose={() => setGoalDialog({ open: false, msgs: [] })}>
         <DialogTitle sx={{ fontWeight: "bold" }}>목표금액 도달</DialogTitle>

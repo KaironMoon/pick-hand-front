@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { resolveBetBoardDirection } from "../src/pages/ghgame/bet-board-direction.js";
+import { resolveBetBoardDirection, resultChipDirection } from "../src/pages/ghgame/bet-board-direction.js";
+
+test("result chip follows the current saved manual selection even without a wager", () => {
+  for (const direction of ["B", "P"]) {
+    assert.equal(resultChipDirection(null, { manual: true, direction, amount: 0 }, false), direction);
+  }
+  assert.equal(resultChipDirection(null, undefined, false), null);
+  assert.equal(resultChipDirection("P", { manual: true, direction: "B" }, true), "P");
+  assert.equal(resultChipDirection(null, { direction: "B" }, false), null);
+});
 
 // The chip and BET must show the same final direction even when GH and Z oppose it.
 test("GH chip follows the final board instead of independent strategy directions", () => {
