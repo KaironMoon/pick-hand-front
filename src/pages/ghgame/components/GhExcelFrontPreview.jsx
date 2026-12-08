@@ -65,8 +65,10 @@ export function GhExcelStrategyTiles({ directions, sixOnePick, strategyStreaks }
 
 const conditionTileSx = { display: "flex", alignItems: "center", gap: 0.5, minWidth: 0, fontSize: 10, color: "#eee", whiteSpace: "nowrap" };
 
-export function GhExcelPickupControls({ mode, source, count, disabled, remaining, onCountChange, onNumberBlur, onSourceChange }) {
+export function GhExcelPickupControls({ mode, source, count, disabled, remaining, onCountChange, onNumberBlur, onSourceChange, pickSourceController }) {
   const editing = mode === "pickup";
+  const { settings, unavailable, save } = pickSourceController;
+  const reversed = !!settings?.policy?.reverse_final_pick;
   return <Box aria-label="엑셀 픽받기 조건" title={remaining > 0 ? `픽받기 ${remaining}회 남음` : undefined}
     sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
     <Box component="select" disabled={!editing || disabled} aria-label="받을 픽 세션" value={source}
@@ -78,6 +80,14 @@ export function GhExcelPickupControls({ mode, source, count, disabled, remaining
       <PreviewNumberInput label="픽받기 횟수" disabled={!editing || disabled} value={count}
         onBlur={onNumberBlur} onValueChange={onCountChange} /><span>회 픽받기</span>
     </Box>
+    <Box component="button" type="button" aria-pressed={reversed} title="최종 픽 반대로 주기"
+      disabled={unavailable || settings?.source !== "TN999"}
+      onClick={() => save({ action: "policy", policy: { reverse_final_pick: !reversed } })} sx={{
+      height: 21, minWidth: 66, border: "1px solid #c9a62a", borderRadius: "4px",
+      backgroundColor: reversed ? "#ffdf35" : "#26282c", color: reversed ? "#513900" : "#ffe277",
+      fontSize: 11, fontWeight: 700, whiteSpace: "nowrap", cursor: "pointer",
+      "&:disabled": { opacity: 0.6, cursor: "default" },
+    }}>전체 Z</Box>
   </Box>;
 }
 

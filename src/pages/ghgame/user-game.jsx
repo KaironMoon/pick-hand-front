@@ -767,6 +767,7 @@ function GhRoundAmountTable({
           onEnabledChange={(enabled) => saveRecent(enabled ? recentMode : savedMode, enabled)}
         />
         <GhExcelPickupControls key={`pickup:${selectedSlotNo}`} mode={recentMode} source={pickupDraft.source ?? ""}
+          pickSourceController={pickSourceController}
           count={pickupDraft.count ?? ""} disabled={recentDisabled} remaining={roundState?.z2_pickup?.remaining}
           onCountChange={(count) => updateCondition("pickup", { count })} onNumberBlur={finishNumber}
           onSourceChange={(source) => {
