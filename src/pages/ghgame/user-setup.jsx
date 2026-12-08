@@ -3189,43 +3189,25 @@ export default function GhUserSetupPage() {
           </Box>
           </Box>
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Typography variant="caption" sx={{ fontSize: 12, color: "#aaa", minWidth: 110 }}>
-              미달 마감 회차
-            </Typography>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              value={config.auto_end_round ?? 0}
-              onChange={(event) => {
-                const value = Math.max(0, parseInt(event.target.value || "0", 10) || 0);
-                setConfig((prev) => ({ ...prev, auto_end_round: value }));
-                setDirty(true);
-              }}
-              style={{
-                width: 140,
-                padding: "4px 6px",
-                background: "#16213e",
-                color: "#fff",
-                border: "1px solid #2a3a5a",
-                borderRadius: 4,
-                fontSize: 12,
-              }}
-            />
-            {Number(config.auto_end_round || 0) === 0 && (
-              <Typography variant="caption" sx={{ fontSize: 10, color: "#888" }}>
-                (사용안함)
-              </Typography>
-            )}
+            {[["auto_close_round", "마감회차"], ["auto_end_round", "미달 마감 회차"]].map(([key, label]) => (
+              <Box component="label" key={key} sx={{ display: "flex", alignItems: "center", gap: 1, fontSize: 12 }}>
+                {label}
+                <input type="number" min="0" step="1" value={config[key] ?? 0}
+                  onChange={(event) => {
+                    const value = Math.max(0, parseInt(event.target.value, 10) || 0);
+                    setConfig((prev) => ({ ...prev, [key]: value }));
+                    setDirty(true);
+                  }}
+                  style={{ width: 90, padding: "4px 6px", background: "#16213e", color: "#fff", border: "1px solid #2a3a5a", borderRadius: 4 }}
+                />
+              </Box>
+            ))}
             <Box sx={{ minWidth: 240 }}>
               <Typography variant="caption" display="block" sx={{ fontSize: 11, color: "#aaa" }}>
-                설정 회차까지 배팅하고 다음 회차부터 GH·K·P·KP를 중지합니다. (예: 60 설정 → 61회차부터)
+                마감회차 결과 반영 후 Z2가 1단계면 종료합니다. 2단계 이상이면 1단계 복귀 또는 미달 마감 회차까지 진행합니다.
               </Typography>
               <Typography variant="caption" display="block" sx={{ fontSize: 11, color: "#aaa" }}>
-                마감 시 이미 진행 중인 Z2·B만 각각 첫 적중까지 회수한 뒤 중지하며, 신규 마틴은 시작하지 않습니다.
-              </Typography>
-              <Typography variant="caption" display="block" sx={{ fontSize: 11, color: "#aaa" }}>
-                회수할 마틴이 없으면 즉시 배팅을 중지하고 관찰 상태로 전환합니다. 0은 사용안함입니다.
+                하나만 설정하면 해당 회차에서 종료하고, 둘 다 0이면 회차 마감을 사용하지 않습니다.
               </Typography>
             </Box>
           </Box>

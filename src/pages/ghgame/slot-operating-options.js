@@ -164,7 +164,7 @@ export const ghBetStopReasonLabel = (roundState) => {
     return `현재 PNL ${formatConditionNumber(overallStop?.pnl)} P가 최고 PNL ${formatConditionNumber(overallStop?.drawdown_peak)} P 대비 종료 기준 ${formatConditionNumber(overallStop?.drawdown_threshold)} P 이하에 도달 (최고 PNL 손실률)`;
   }
   if (reason === "end_round_reached") {
-    return `현재 ${Math.max(0, Number(roundState?.round_num || 0))}회차가 마감 ${Math.max(0, Number(overallStop?.end_round || 0))}회차에 도달 (미달 마감)`;
+    return `현재 ${Math.max(0, Number(roundState?.round_num || 0))}회차가 마감 ${Math.max(0, Number(overallStop?.end_round || 0))}회차에 도달`;
   }
   if (reason === "active_pot_limit_reached") {
     return `활성 POT ${Math.max(0, Number(overallStop?.active_pot_count || 0))}개가 종료 기준 ${Math.max(0, Number(overallStop?.pot_stop_count || 0))}개 이하에 도달 (잔여 POT 종료)`;

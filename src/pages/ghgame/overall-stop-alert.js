@@ -24,8 +24,8 @@ const STOP_ALERTS = {
     detail: "최고 PNL 대비 설정 손실률에 도달하여 배팅이 정지되었습니다.",
   },
   end_round_reached: {
-    title: "미달마감 도달",
-    detail: "미달마감 회차에 도달하여 배팅이 정지되었습니다.",
+    title: "마감회차 도달",
+    detail: "마감회차에 도달하여 배팅이 정지되었습니다.",
   },
   active_pot_limit_reached: {
     title: "잔여 POT 종료",

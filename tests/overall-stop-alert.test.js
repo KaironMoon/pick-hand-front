@@ -62,7 +62,7 @@ test("end-round alert is shown for a manual game", () => {
     "manual",
   );
 
-  assert.equal(alert.title, "미달마감 도달");
+  assert.equal(alert.title, "마감회차 도달");
   assert.equal(alert.modeLabel, "수동");
 });
 

@@ -96,7 +96,7 @@ test("GH betting stop reason follows the persisted server round state", () => {
       round_num: 60,
       overall_stop: { reason: "end_round_reached", end_round: 60 },
     }),
-    "현재 60회차가 마감 60회차에 도달 (미달 마감)",
+    "현재 60회차가 마감 60회차에 도달",
   );
   assert.equal(
     ghBetStopReasonLabel({
