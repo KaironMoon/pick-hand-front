@@ -4,6 +4,7 @@ const windows = [[5, 10], [11, 20], [21, 30], [31, 40], [41, 50], [51, 60]];
 const closeFields = [
   ["auto_goal_amount", "전체 목표금액 (P)", 0.1],
   ["auto_loss_stop_amount", "전체 손실종료조건", 0.1],
+  ["auto_start_round", "시작회차", 1],
   ["auto_close_round", "마감회차", 1],
   ["auto_end_round", "미달 마감 회차", 1],
 ];
@@ -21,6 +22,7 @@ export function readGhFrontOptions(config) {
     },
     auto_goal_amount: Number(config?.auto_goal_amount) || 0,
     auto_loss_stop_amount: Number(config?.auto_loss_stop_amount) || 0,
+    auto_start_round: Number(config?.auto_start_round) || 0,
     auto_close_round: Number(config?.auto_close_round) || 0,
     auto_end_round: Number(config?.auto_end_round) || 0,
   };
@@ -59,8 +61,8 @@ export function GhSegmentOptions({ options, hold, disabled, onChange, sharedCont
 }
 
 export function GhClosingOptions({ options, disabled, onChange }) {
-  return <Box aria-label="전체 마감 조건" sx={{ overflowX: "auto", mt: 0.75 }}>
-    <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(200px, 1fr))", gap: 1, minWidth: 780,
+  return <Box aria-label="전체 시작 및 마감 조건" sx={{ overflowX: "auto", mt: 0.75 }}>
+    <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 1,
       alignItems: "center", border: "1px solid #555", px: 1, py: 0.75, fontSize: 12 }}>
       {closeFields.map(([key, label, step]) => <Box component="label" key={key} sx={{ display: "flex", alignItems: "center", gap: 1, whiteSpace: "nowrap" }}>
         <span>{label}</span>
@@ -68,7 +70,7 @@ export function GhClosingOptions({ options, disabled, onChange }) {
         <Box component="input" type="number" min={0} step={step} value={options[key]} disabled={disabled} aria-label={label}
           onChange={(event) => onChange({ [key]: Number(event.target.value) })}
           sx={{ ...inputSx, minWidth: "6ch", width: 140, maxWidth: "42%", borderRadius: "4px", background: "#16213e", borderColor: "#2a3a5a", py: 0.3 }} />
-        {!options[key] && <Box component="span" sx={{ color: "#aaa" }}>(사용안함)</Box>}
+        {!options[key] && <Box component="span" sx={{ color: "#aaa" }}>{key === "auto_start_round" ? "(기본값 · 5회부터)" : "(사용안함)"}</Box>}
       </Box>)}
     </Box>
   </Box>;

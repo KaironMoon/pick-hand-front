@@ -95,7 +95,7 @@ export default function GhRoundStrategyTable({ table, bigRoad, mode, disabled, o
                     const description = cell?.hit === undefined ? undefined :
                       `${changed ? "직접 변경" : cell.selected ? "선택" : "미선택"} · ${cell.hit ? "적중" : "미적중"} · ${cell.text}`;
                     const chosen = current && row.selected_strategy === key;
-                    if (current && mode === "수동" && (cell?.text === "P" || cell?.text === "B")) {
+                    if (current && !row.before_start && mode === "수동" && (cell?.text === "P" || cell?.text === "B")) {
                       const pickColor = resultColors[cell.text];
                       return (
                         <td key={key}>

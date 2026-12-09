@@ -634,7 +634,7 @@ function GhRoundAmountTable({
   const martinNetAmount = (cell) => Number(cell?.martin_net_amount || 0);
   const hasMartinZBet = (cell) => cell?.martin_z_included ?? Number(cell?.pick_martin_amount || 0) > 0;
   const isHeld = (cell) => !cell?.betPlaced
-    && Boolean(cell?.bet_unavailable_reason || ["gh_bet_paused", "gh_segment_paused"].includes(cell?.failureCode));
+    && Boolean(cell?.bet_unavailable_reason || ["gh_bet_paused", "gh_before_start", "gh_segment_paused"].includes(cell?.failureCode));
   const cellSx = (idx) => {
     const status = roundDisplayStatus(strategyCells[idx], actualCells[idx], amountMode);
     return {

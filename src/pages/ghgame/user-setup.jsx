@@ -3188,8 +3188,8 @@ export default function GhUserSetupPage() {
             )}
           </Box>
           </Box>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            {[["auto_close_round", "마감회차"], ["auto_end_round", "미달 마감 회차"]].map(([key, label]) => (
+          <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+            {[["auto_start_round", "시작회차"], ["auto_close_round", "마감회차"], ["auto_end_round", "미달 마감 회차"]].map(([key, label]) => (
               <Box component="label" key={key} sx={{ display: "flex", alignItems: "center", gap: 1, fontSize: 12 }}>
                 {label}
                 <input type="number" min="0" step="1" value={config[key] ?? 0}
@@ -3200,6 +3200,7 @@ export default function GhUserSetupPage() {
                   }}
                   style={{ width: 90, padding: "4px 6px", background: "#16213e", color: "#fff", border: "1px solid #2a3a5a", borderRadius: 4 }}
                 />
+                {key === "auto_start_round" && !Number(config[key]) && <span>(기본값 · 5회부터)</span>}
               </Box>
             ))}
             <Box sx={{ minWidth: 240 }}>
@@ -3207,7 +3208,7 @@ export default function GhUserSetupPage() {
                 마감회차 결과 반영 후 Z2가 1단계면 종료합니다. 2단계 이상이면 1단계 복귀 또는 미달 마감 회차까지 진행합니다.
               </Typography>
               <Typography variant="caption" display="block" sx={{ fontSize: 11, color: "#aaa" }}>
-                하나만 설정하면 해당 회차에서 종료하고, 둘 다 0이면 회차 마감을 사용하지 않습니다.
+                두 마감회차 중 하나만 설정하면 해당 회차에서 종료하고, 둘 다 0이면 회차 마감을 사용하지 않습니다.
               </Typography>
             </Box>
           </Box>
