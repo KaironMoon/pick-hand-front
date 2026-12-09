@@ -63,7 +63,7 @@ function amountAtStage(settings, stage, fourTurn) {
   return settings.amounts[(settings.bet_type === "fixed" ? settings.step_min : stage) - 1];
 }
 
-export default function GhFrontMartinSettings({ segmentHold, isGobhit, pickSourceController, waitingWins }) {
+export default function GhFrontMartinSettings({ gameId, emptyGame, onApplied, segmentHold, isGobhit, pickSourceController, waitingWins }) {
   const [saved, setSaved] = useState(null);
   const [settings, setSettings] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -111,22 +111,29 @@ export default function GhFrontMartinSettings({ segmentHold, isGobhit, pickSourc
   };
   const dirty = settings && JSON.stringify(commitAmount(settings)) !== JSON.stringify(saved);
 
+  const canSave = settings && (dirty || emptyGame);
+
   const save = async (event) => {
     event.preventDefault();
-    if (!dirty || saving || (!fourTurn && settings.bet_type === "labouchere" && settings.labouchere?.sequence === null)) return;
+    if (!canSave || saving || (!fourTurn && settings.bet_type === "labouchere" && settings.labouchere?.sequence === null)) return;
     const { frontOptions, ...martin } = commitAmount(settings);
     setSaving(true);
     setMessage(null);
     try {
       const { data } = await apiCaller.put(saveEndpoint, { ...frontOptions, martin_z2:
-        martin.labouchere?.sequence === null ? { ...martin, labouchere: undefined } : martin });
+        martin.labouchere?.sequence === null ? { ...martin, labouchere: undefined } : martin }, { params: { game_id: gameId } });
       const confirmed = { ...readSettings(data?.martin_z2), frontOptions: readGhFrontOptions({
         ...data, gh_segment_pause: data.segment_pause,
       }) };
       setSaved(confirmed);
       setSettings(confirmed);
       setEditing(null);
-      setMessage({ text: "저장했습니다. 다음 게임부터 적용됩니다." });
+      if (data.applied_game_id != null) {
+        setMessage({ text: "저장했습니다. 현재 게임에 적용됐습니다." });
+        await onApplied(data.applied_game_id);
+      } else {
+        setMessage({ text: "저장했습니다. 다음 게임부터 적용됩니다." });
+      }
     } catch (error) {
       setMessage({ error: true, text: errorMessage(error, "마틴Z2 설정을 저장하지 못했습니다.") });
     } finally {
@@ -168,8 +175,8 @@ export default function GhFrontMartinSettings({ segmentHold, isGobhit, pickSourc
       sharedControls={<Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
         <span>모든 글로벌히트 슬롯에 공통으로 적용되는 설정입니다.</span>
         <Box component="button" type="submit"
-          sx={{ ...buttonSx, background: dirty ? green : "#555", color: dirty ? "#102110" : "#fff" }}
-          disabled={!dirty || saving ||
+          sx={{ ...buttonSx, background: canSave ? green : "#555", color: canSave ? "#102110" : "#fff" }}
+          disabled={!canSave || saving ||
           (!fourTurn && settings.bet_type === "labouchere" && settings.labouchere?.sequence === null)}>
           {saving ? "저장 중" : "저장"}
         </Box>

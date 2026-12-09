@@ -3172,7 +3172,14 @@ export default function GhUserGamePage() {
           </Box>
 
           {isAdmin && <GhLossStopStatus roundState={roundState} autoStatus={autoStatus} />}
-          {!replay.active && user && <GhFrontMartinSettings key={user.id ?? user.username} pickSourceController={pickSourceController} waitingWins={roundState?.round_amount_table?.cells?.[roundState?.round_num]?.pick_cycle?.wait_wins}
+          {!replay.active && user && <GhFrontMartinSettings key={`${user.id ?? user.username}-${gameId}`} gameId={gameId}
+            onApplied={(gid) => {
+              if (!gameResponseGuardRef.current.isActive(gid)) return;
+              incrementalViewRef.current.reset();
+              return restoreGame(gid);
+            }}
+            emptyGame={!!gameId && roundState?.round_num === 0 && !roundState.shoe_results?.length}
+            pickSourceController={pickSourceController} waitingWins={roundState?.round_amount_table?.cells?.[roundState?.round_num]?.pick_cycle?.wait_wins}
             isGobhit={pickSourceController.settings?.source === "Gobhit"} segmentHold={roundState?.gh_segment_pause_state} />}
 
           </>
