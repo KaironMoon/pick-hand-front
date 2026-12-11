@@ -8,6 +8,7 @@ import { autoTabId, reportAutoDiagnostic } from "@/services/auto-diagnostics";
 import { supportAdminUsername } from "@/services/gh-support-service";
 import autoService from "@/services/auto-service";
 import AutoStartDialog from "../t9game/components/AutoStartDialog";
+import { GhCircle, CELL_BG } from "./components/GhCircle";
 import GhShoeBoards from "./components/GhShoeBoards";
 import { GhCurrentBetConditions } from "./components/GhFrontBetOptions";
 import GhResultInputRow from "./components/GhResultInputRow";
@@ -182,11 +183,6 @@ function GoalStatusBar({ roundState, autoStatus, gameSlots, gameId, onSlotSelect
   );
 }
 
-const CELL_BG = {
-  hit: "#00e676",
-  miss: "#ffeb3b",
-};
-
 const SIX_ONE_CELL_BG = {
   hit: "#009746",
   miss: "#dca900",
@@ -217,23 +213,6 @@ function virtualOnlyWager(virtualCell, strategyCell, actualCell, amountMode) {
 const BET_BOARD_WAGER_BG = {
   hit: "#2e9e5b",
   miss: "#5b6068",
-};
-
-const GhCircle = ({ type, filled = true, size = 24, label, ringColor }) => {
-  const colors = { P: "#1565c0", B: "#f44336" };
-  const display = label != null ? label : type;
-  return (
-    <Box
-      sx={{
-        width: size, height: size, borderRadius: "50%",
-        backgroundColor: filled ? colors[type] : "#fff",
-        border: ringColor ? "2px solid" : "1px solid", borderColor: ringColor || colors[type],
-        display: "flex", alignItems: "center", justifyContent: "center",
-        fontSize: label != null ? size * 0.4 : size * 0.5,
-        fontWeight: "bold", color: filled ? "#fff" : colors[type],
-      }}
-    >{display}</Box>
-  );
 };
 
 const calculateGhCircleGrid = (results) => {
