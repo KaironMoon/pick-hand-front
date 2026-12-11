@@ -8,13 +8,15 @@ import { autoTabId, reportAutoDiagnostic } from "@/services/auto-diagnostics";
 import { supportAdminUsername } from "@/services/gh-support-service";
 import autoService from "@/services/auto-service";
 import AutoStartDialog from "../t9game/components/AutoStartDialog";
+import GhShoeBoards from "./components/GhShoeBoards";
+import { GhCurrentBetConditions } from "./components/GhFrontBetOptions";
 import GhResultInputRow from "./components/GhResultInputRow";
 import GhRoundStrategyTable from "./components/GhRoundStrategyTable";
 import GhBetPauseControls from "./components/GhBetPauseControls";
 import MartinBPatternBoard from "./components/MartinBPatternBoard";
 import GhRoundBetDetailDialog from "./components/GhRoundBetDetailDialog";
 import { GhSixOneEvidence } from "./components/GhExcelPickEvidence";
-import { finalBetCapSummary, martinZRateSummary, martinZPatternPrioritySummary } from "./components/AutoRiskSettings";
+import { martinZRateSummary, martinZPatternPrioritySummary } from "./components/AutoRiskSettings";
 import GhAutoTotalControl from "./components/GhAutoTotalControl";
 import GhSupportNotice from "./components/GhSupportNotice";
 import { GhExcelLineControl, GhExcelPickFilters, GhExcelPickupControls, GhExcelRecentControls, GhExcelStrategyTiles } from "./components/GhExcelFrontPreview";
@@ -39,17 +41,6 @@ import { planned41hDirection, resolveBetBoardDirection, resultChipDirection } fr
 import { createGameResponseGuard } from "../nc2game/game-response-guard.js";
 import { createStateRefreshQueue } from "./state-refresh-queue.js";
 import { createIncrementalView } from "./incremental-view.js";
-import {
-  ghBetStopReasonLabel,
-  ghDrawdownStatusLabel,
-  ghProfitStopStatusLabel,
-  ghRoundPnlStopStatusLabel,
-  ghSlotLossStatusLabel,
-  overallLossStopStatusLabel,
-  martinDrawdownStatusLabel,
-  martinGoalStatusLabel,
-  martinOperatingStopReasonLabel,
-} from "./slot-operating-options.js";
 import {
   GH_KEEP_COUNT_DEFAULT,
   ghKeepLabel,
@@ -88,6 +79,12 @@ const getShoeResultCount = (data) => {
 };
 
 const GRID_ROWS = 6;
+const beadRowHoverStyles = Object.fromEntries(
+  Array.from({ length: GRID_ROWS }, (_, row) => [
+    `&:has([data-gh-pattern-row="${row}"]:hover) [data-gh-bead-grid]::after`,
+    { display: "block", gridRow: `${row + 1} / ${row + 2}` },
+  ]),
+);
 const GRID_COLS = 40;
 const DEFAULT_LINE_KEEP_ROWS = 3;
 const GH_FRONT_WIDTH = 1082;
@@ -308,102 +305,6 @@ const buildResultRows = ({
     };
   });
 };
-
-function GhLossStopStatus({ roundState, autoStatus }) {
-  const status = roundState?.globalhit_loss_stop;
-  const detail = ghSlotLossStatusLabel(status);
-  const drawdownStatus = autoStatus?.running
-    ? {
-      configured_drawdown_start: autoStatus.drawdown_start_amount,
-      effective_drawdown_start: autoStatus.effective_drawdown_start_amount,
-      drawdown_percent: autoStatus.drawdown_percent,
-      drawdown_armed: Number(autoStatus.drawdown_peak_actual_p || 0) >= Number(autoStatus.effective_drawdown_start_amount || 0),
-      drawdown_peak: autoStatus.drawdown_peak_actual_p,
-      reason: autoStatus.stop_reason,
-    }
-    : roundState?.overall_stop;
-  const martinRecovery = roundState?.martin_recovery ?? autoStatus?.martin_recovery;
-  const recoveryTargets = martinRecovery?.targets || {};
-  const recoveryNames = {
-    martin_z: "Z",
-    martin_b: "B",
-  };
-  const pendingRecovery = Object.entries(recoveryTargets)
-    .filter(([, target]) => target?.required && !target?.recovered)
-    .map(([key]) => recoveryNames[key] || key);
-  const recoveryDetail = martinRecovery?.active
-    ? `GH 정지 · 마틴 ${pendingRecovery.join("/")} 첫 적중 회수중`
-    : martinRecovery?.completed
-      ? "마틴 회수 완료 · 최종 배팅 정지"
-      : null;
-  const betStopReason = ghBetStopReasonLabel(roundState);
-  const martinOperatingStop = roundState?.martin_operating_stop;
-  const martinStopReason = martinOperatingStopReasonLabel(martinOperatingStop);
-  return (
-    <>
-      <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap", mb: betStopReason ? 0.5 : 1.5, px: 1, py: 0.7, border: "1px solid rgba(255,193,7,.3)", borderRadius: 1, backgroundColor: "rgba(255,193,7,.035)" }}>
-        <Typography variant="caption" sx={{ color: "#ffc107", fontWeight: 900 }}>현재 게임 배팅조건</Typography>
-        <Tooltip title={martinZPatternPrioritySummary(roundState?.martin_z_pattern_match_priority)}>
-          <Typography variant="caption" sx={{ color: "#ffe082" }}>
-            마틴{roundState?.martin_z_variant === "z2" ? "Z2" : "Z"} 끝일치: {{ all: "전부", longest: "긴 것 우선", shortest: "짧은 것 우선" }[roundState?.martin_z_pattern_match_priority || "all"]} ⓘ
-          </Typography>
-        </Tooltip>
-        <Tooltip title={finalBetCapSummary(roundState?.auto_final_bet_cap_amount)}>
-          <Typography variant="caption" sx={{ color: "#ffe082" }}>최종 배팅 상한(×1): {roundState?.auto_final_bet_cap_amount || "사용안함"} {roundState?.auto_final_bet_cap_amount > 0 ? "P" : ""} ⓘ</Typography>
-        </Tooltip>
-        <Tooltip title={martinZRateSummary({}, {
-          win_rate_threshold: roundState?.pick_martin?.win_rate_threshold,
-          win_rate_blocked: roundState?.pick_martin?.win_rate_blocked,
-        })}>
-          <Typography variant="caption" sx={{ color: roundState?.pick_martin?.win_rate_blocked ? "#ff8a80" : "#ffe082" }}>
-            마틴{roundState?.martin_z_variant === "z2" ? "Z2" : "Z"} 승률 조건: {roundState?.pick_martin?.win_rate_threshold || "사용안함"}{roundState?.pick_martin?.win_rate_threshold > 0 ? "%" : ""}
-            {" ⓘ"}
-          </Typography>
-        </Tooltip>
-        <Typography variant="caption" sx={{ px: 1, py: 0.35, border: "1px solid rgba(255,193,7,.45)", borderRadius: 1, color: roundState?.overall_stop?.reason === "overall_loss_limit_reached" ? "#ff8a80" : "#ffe082", fontWeight: 800 }}>
-          전체 손실종료조건: {overallLossStopStatusLabel(roundState?.overall_stop)}
-        </Typography>
-        <Typography variant="caption" sx={{ px: 1, py: 0.35, border: "1px solid rgba(255,193,7,.45)", borderRadius: 1, color: status?.stopped ? "#ff8a80" : "#ffe082", fontWeight: 800 }}>
-          슬롯 GH 손실조건: {detail}
-        </Typography>
-        <Typography variant="caption" sx={{ px: 1, py: 0.35, border: "1px solid rgba(255,193,7,.45)", borderRadius: 1, color: drawdownStatus?.reason === "drawdown_reached" ? "#ff8a80" : "#ffe082", fontWeight: 800 }}>
-          GH손실종료조건: {ghDrawdownStatusLabel(drawdownStatus)}
-        </Typography>
-        <Typography variant="caption" sx={{ px: 1, py: 0.35, border: "1px solid rgba(255,193,7,.45)", borderRadius: 1, color: roundState?.profit_stop?.stopped ? "#ff8a80" : "#ffe082", fontWeight: 800 }}>
-          GH수익보호: {ghProfitStopStatusLabel(roundState?.profit_stop)}
-        </Typography>
-        <Typography variant="caption" sx={{ px: 1, py: 0.35, border: "1px solid rgba(255,193,7,.45)", borderRadius: 1, color: roundState?.overall_stop?.reason === "round_gh_pnl_range_reached" ? "#ff8a80" : "#ffe082", fontWeight: 800 }}>
-          구간 GH PNL: {ghRoundPnlStopStatusLabel(roundState?.overall_stop)}
-        </Typography>
-        <Typography variant="caption" sx={{ px: 1, py: 0.35, border: "1px solid rgba(255,87,34,.5)", borderRadius: 1, color: martinOperatingStop?.reason === "martin_goal_reached" ? "#ff8a80" : "#ffab91", fontWeight: 800 }}>
-          마틴(Z2+B+KP) 목표금액: {martinGoalStatusLabel(martinOperatingStop)}
-        </Typography>
-        <Typography variant="caption" sx={{ px: 1, py: 0.35, border: "1px solid rgba(255,87,34,.5)", borderRadius: 1, color: martinOperatingStop?.reason === "martin_drawdown_reached" ? "#ff8a80" : "#ffab91", fontWeight: 800 }}>
-          마틴(Z2+B+KP) 손실종료조건: {martinDrawdownStatusLabel(martinOperatingStop)}
-        </Typography>
-        {recoveryDetail && (
-          <Typography variant="caption" sx={{ px: 1, py: 0.35, border: "1px solid rgba(255,82,82,.55)", borderRadius: 1, color: martinRecovery?.active ? "#ffcc80" : "#ff8a80", fontWeight: 900 }}>
-            정지 처리: {recoveryDetail}
-          </Typography>
-        )}
-      </Box>
-      {betStopReason && (
-        <Box sx={{ mb: 1.5, px: 1, py: 0.65, border: "1px solid rgba(255,82,82,.5)", borderRadius: 1, backgroundColor: "rgba(255,82,82,.08)" }}>
-          <Typography variant="caption" sx={{ color: "#ff8a80", fontWeight: 900 }}>
-            GH 배팅 종료 이유: {betStopReason}
-          </Typography>
-        </Box>
-      )}
-      {martinStopReason && (
-        <Box sx={{ mb: 1.5, px: 1, py: 0.65, border: "1px solid rgba(255,87,34,.55)", borderRadius: 1, backgroundColor: "rgba(255,87,34,.08)" }}>
-          <Typography variant="caption" sx={{ color: "#ff8a80", fontWeight: 900 }}>
-            마틴 배팅 종료 이유: {martinStopReason} (GH 배팅은 계속)
-          </Typography>
-        </Box>
-      )}
-    </>
-  );
-}
 
 const betPauseTileSx = {
   minHeight: 28, border: "1px solid #424b55", backgroundColor: "#11161d",
@@ -1130,7 +1031,12 @@ function GhBettingSummaryPanel({
         backgroundColor: "#fff",
         overflowX: "auto",
       }}>
-        <Box sx={{
+        <Box data-gh-bead-grid="" sx={{
+          position: "relative",
+          "&::after": {
+            content: '""', display: "none", pointerEvents: "none", position: "absolute",
+            gridColumn: "1 / -1", inset: 0, border: "2px solid #222", boxSizing: "border-box",
+          },
           display: "grid",
           gridTemplateColumns: `repeat(${yukmaeBoardColumns}, 27px)`,
           gridTemplateRows: `repeat(${yukmaeBoardRows}, 27px)`,
@@ -2700,6 +2606,7 @@ export default function GhUserGamePage() {
     <Box sx={{
       p: isMobile ? 0.75 : 1.5, color: "#edf1f5", backgroundColor: "#000",
       minHeight: "100%", fontVariantNumeric: "tabular-nums",
+      ...beadRowHoverStyles,
     }}>
       <Box sx={{ width: GH_FRONT_WIDTH, maxWidth: "100%", mb: 1.25, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
         <span style={{ fontSize: 14, fontWeight: "bold", color: "#fff" }}>Globalhit</span>
@@ -2726,6 +2633,69 @@ export default function GhUserGamePage() {
       {autoStatus.running && autoStatus.phase === "waiting_new_shoe" && autoStatus.sync_notice && (
         <Alert severity="info" sx={{ mb: 1 }}>{autoStatus.sync_notice}</Alert>
       )}
+      <Box sx={{
+        display: "flex", alignItems: "center", gap: 1, mb: 1.5, px: 1, py: 0.7,
+        border: "1px solid rgba(255,193,7,0.45)", borderRadius: 1,
+        backgroundColor: "rgba(255,193,7,0.06)", flexWrap: "wrap",
+      }}>
+        {isAdmin && <>
+          <Typography variant="caption" sx={{ color: "#ffc107", fontWeight: "bold" }}>어드민 도구</Typography>
+          <Button
+            size="small"
+            variant="outlined"
+            color="warning"
+            disabled={processing || slotBusy || autoStatus.running || replay.active || !gameId || !selectedSlotNo}
+            onClick={openShoeCopy}
+          >
+            기존슈
+          </Button>
+          {autoStatus.running && (
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>오토 실행 중에는 사용할 수 없습니다.</Typography>
+          )}
+          {shoeCopyProgress.total > 0 && (
+            <Typography variant="caption" sx={{ color: shoeCopyProgress.active ? "#ffc107" : "#4caf50", fontWeight: "bold" }}>
+              {shoeCopyProgress.active ? "기존 슈 입력 중" : "기존 슈 입력 완료"}
+              {` ${shoeCopyProgress.completed}/${shoeCopyProgress.total}`}
+            </Typography>
+          )}
+        </>}
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => setReplayControlsOpen((open) => !open)}
+            disabled={processing || replayLoading || !gameId}
+          >
+            리플
+          </Button>
+          {isAdmin && <Button size="small" variant="outlined" color="secondary" onClick={openMaxMissPopup} disabled={!roundStateLower}>
+            고연패
+          </Button>}
+          {(replay.active || replayControlsOpen) && (
+            <>
+              <Button size="small" onClick={() => moveReplay(-10)} disabled={replayLoading || (replay.active ? replay.roundNum : strategyResults.length) <= 1}>-10</Button>
+              <Button size="small" onClick={() => moveReplay(-1)} disabled={replayLoading || (replay.active ? replay.roundNum : strategyResults.length) <= 1}>이전</Button>
+              <Button size="small" onClick={() => moveReplay(1)} disabled={!replay.active || replayLoading || replay.roundNum >= replay.totalRounds}>다음</Button>
+              <Button size="small" onClick={() => moveReplay(10)} disabled={!replay.active || replayLoading || replay.roundNum >= replay.totalRounds}>+10</Button>
+              <TextField
+                size="small"
+                type="number"
+                value={replayRoundInput}
+                onChange={(event) => setReplayRoundInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") moveReplayTo();
+                }}
+                inputProps={{ min: 1, max: replay.active ? replay.totalRounds : strategyResults.length }}
+                sx={{ width: 82 }}
+                disabled={replayLoading}
+              />
+              <Button size="small" onClick={() => moveReplayTo()} disabled={replayLoading || !replayRoundInput}>이동</Button>
+              <Button size="small" onClick={openReplay} disabled={replayLoading}>다른 게임</Button>
+              {replay.active && (
+                <Button size="small" color="warning" onClick={exitReplay} disabled={replayLoading}>리플레이 종료</Button>
+              )}
+            </>
+          )}
+      </Box>
       {/* 빅로드 표시만 교체한다. 결과 수신·베팅·정산 상태는 계속 갱신한다. */}
       {showAutoOnly ? (
         <Box role="status" aria-live="polite" sx={{
@@ -3107,71 +3077,13 @@ export default function GhUserGamePage() {
           </Box>
           {/* /1|2 row */}
 
-          <Box sx={{
-            display: "flex", alignItems: "center", gap: 1, mb: 1.5, px: 1, py: 0.7,
-            border: "1px solid rgba(255,193,7,0.45)", borderRadius: 1,
-            backgroundColor: "rgba(255,193,7,0.06)", flexWrap: "wrap",
-          }}>
-            {isAdmin && <>
-              <Typography variant="caption" sx={{ color: "#ffc107", fontWeight: "bold" }}>어드민 도구</Typography>
-              <Button
-                size="small"
-                variant="outlined"
-                color="warning"
-                disabled={processing || slotBusy || autoStatus.running || replay.active || !gameId || !selectedSlotNo}
-                onClick={openShoeCopy}
-              >
-                기존 슈 입력
-              </Button>
-              {autoStatus.running && (
-                <Typography variant="caption" sx={{ color: "text.secondary" }}>오토 실행 중에는 사용할 수 없습니다.</Typography>
-              )}
-              {shoeCopyProgress.total > 0 && (
-                <Typography variant="caption" sx={{ color: shoeCopyProgress.active ? "#ffc107" : "#4caf50", fontWeight: "bold" }}>
-                  {shoeCopyProgress.active ? "기존 슈 입력 중" : "기존 슈 입력 완료"}
-                  {` ${shoeCopyProgress.completed}/${shoeCopyProgress.total}`}
-                </Typography>
-              )}
-            </>}
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={() => setReplayControlsOpen((open) => !open)}
-                disabled={processing || replayLoading || !gameId}
-              >
-                리플레이
-              </Button>
-              {isAdmin && <Button size="small" variant="outlined" color="secondary" onClick={openMaxMissPopup} disabled={!roundStateLower}>
-                고연패 현황
-              </Button>}
-              {(replay.active || replayControlsOpen) && (
-                <>
-                  <Button size="small" onClick={() => moveReplay(-10)} disabled={replayLoading || (replay.active ? replay.roundNum : strategyResults.length) <= 1}>-10</Button>
-                  <Button size="small" onClick={() => moveReplay(-1)} disabled={replayLoading || (replay.active ? replay.roundNum : strategyResults.length) <= 1}>이전</Button>
-                  <Button size="small" onClick={() => moveReplay(1)} disabled={!replay.active || replayLoading || replay.roundNum >= replay.totalRounds}>다음</Button>
-                  <Button size="small" onClick={() => moveReplay(10)} disabled={!replay.active || replayLoading || replay.roundNum >= replay.totalRounds}>+10</Button>
-                  <TextField
-                    size="small"
-                    type="number"
-                    value={replayRoundInput}
-                    onChange={(event) => setReplayRoundInput(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") moveReplayTo();
-                    }}
-                    inputProps={{ min: 1, max: replay.active ? replay.totalRounds : strategyResults.length }}
-                    sx={{ width: 82 }}
-                    disabled={replayLoading}
-                  />
-                  <Button size="small" onClick={() => moveReplayTo()} disabled={replayLoading || !replayRoundInput}>이동</Button>
-                  <Button size="small" onClick={openReplay} disabled={replayLoading}>다른 게임</Button>
-                  {replay.active && (
-                    <Button size="small" color="warning" onClick={exitReplay} disabled={replayLoading}>리플레이 종료</Button>
-                  )}
-                </>
-              )}
-          </Box>
-
-          {isAdmin && <GhLossStopStatus roundState={roundState} autoStatus={autoStatus} />}
+          {isAdmin && <>
+            <GhShoeBoards boards={roundState?.shoe_boards} />
+            {roundState && <GhCurrentBetConditions
+              config={roundStateLower?.user_options_snapshot?.config ?? config?.user_options_snapshot?.config ?? config}
+              roundState={roundStateLower}
+            />}
+          </>}
           {!replay.active && user && <GhFrontMartinSettings key={`${user.id ?? user.username}-${gameId}`} gameId={gameId}
             onApplied={(gid) => {
               if (!gameResponseGuardRef.current.isActive(gid)) return;

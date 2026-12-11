@@ -60,6 +60,25 @@ export function GhSegmentOptions({ options, hold, disabled, onChange, sharedCont
   </Box>;
 }
 
+export function GhCurrentBetConditions({ config, roundState }) {
+  const options = {
+    auto_goal_amount: roundState?.overall_stop?.configured_target,
+    auto_loss_stop_amount: roundState?.overall_stop?.configured_loss_limit,
+    auto_start_round: roundState?.auto_start_round,
+    ...config,
+  };
+  return <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 1.5, px: 1, py: 0.7,
+    border: "1px solid rgba(255,193,7,.3)", borderRadius: 1, fontSize: 12 }}>
+    <strong>현재 게임 배팅조건</strong>
+    {closeFields.map(([key, label]) => {
+      const amount = options[key];
+      const value = amount == null ? "—" : Number(amount) ? (key === "auto_loss_stop_amount" ? `−${amount}` : amount)
+        : key === "auto_start_round" ? "기본값 · 5회부터" : "사용안함";
+      return <span key={key}>{label} {value}</span>;
+    })}
+  </Box>;
+}
+
 export function GhClosingOptions({ options, disabled, onChange }) {
   return <Box aria-label="전체 시작 및 마감 조건" sx={{ overflowX: "auto", mt: 0.75 }}>
     <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 1,
