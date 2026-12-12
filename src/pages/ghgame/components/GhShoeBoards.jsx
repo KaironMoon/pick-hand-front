@@ -25,18 +25,16 @@ export default function GhShoeBoards({ boards }) {
       </Box>)}
     </Box>
     <Typography variant="caption" component="div" sx={{ mt: 1 }}>십매표</Typography>
-    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-      {[0, 5].map(offset => <Box key={offset} sx={{ ...gridStyle, gridTemplateColumns: "repeat(7, 27px)" }}>
-        {Array.from({ length: 35 }, (_, index) => {
-          const round = offset + Math.floor(index / 7) + (index % 7) * 10 + 1;
-          const side = boards.ten_rounds[round - 1];
-          return <Box key={round} title={`${round}회 ${side || "대기"}`}
-            sx={{ display: "grid", placeItems: "center", height: 27, fontSize: 12,
-              color: "#9aa4ae", bgcolor: CELL_BG[boards.ten_round_statuses?.[round - 1]] || "#000" }}>
-            {side ? <GhCircle type={side} size={22} label={round} /> : round}
-          </Box>;
-        })}
-      </Box>)}
+    <Box sx={{ ...gridStyle, gridTemplateColumns: "repeat(7, 27px)", gridTemplateRows: "repeat(10, 27px)", gridAutoFlow: "column" }}>
+      {Array.from({ length: 70 }, (_, index) => {
+        const round = index + 1;
+        const side = boards.ten_rounds[index];
+        return <Box key={round} title={`${round}회 ${side || "대기"}`}
+          sx={{ display: "grid", placeItems: "center", fontSize: 12,
+            color: "#9aa4ae", bgcolor: CELL_BG[boards.ten_round_statuses?.[index]] || "#000" }}>
+          {side ? <GhCircle type={side} size={22} label={round} /> : round}
+        </Box>;
+      })}
     </Box>
   </Box>;
 }
