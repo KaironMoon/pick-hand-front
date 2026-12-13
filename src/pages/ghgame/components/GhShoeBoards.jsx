@@ -7,24 +7,47 @@ const gridStyle = {
   display: "grid", gap: "1px", p: "1px", bgcolor: "#55606b", width: "fit-content",
 };
 
-export default function GhShoeBoards({ boards }) {
-  if (!boards) return null;
-  return <Box sx={{ mb: 1.5 }}>
-    <Box aria-label="육매판 행별 패턴판" sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-      {boards.patterns.map((rows, index) => <Box key={index}>
-        <Typography variant="caption" color={boards.active_pattern === index + 1 ? "#f44336" : "inherit"}>
-          {index + 1}번
-        </Typography>
-        <Box data-gh-pattern-row={index} role="img" aria-label={`${index + 1}번 짝대기판`} sx={{ ...gridStyle, gridTemplateColumns: "repeat(8, 16px)", gridAutoRows: "16px" }}>
-          {rows.flatMap((row, r) => Array.from(row, (side, c) => <Box key={`${r}-${c}`}
-            title={boards.pattern_rounds?.[index]?.[r * 8 + c] ? `${boards.pattern_rounds[index][r * 8 + c]}회 · ${side}` : undefined}
-            sx={{ bgcolor: "#11161d", display: "grid", placeItems: "center" }}>
-            {colors[side] && <Box sx={{ width: 17, height: 4, bgcolor: colors[side], transform: "rotate(-40deg)" }} />}
-          </Box>))}
-        </Box>
-      </Box>)}
+const sectionStyle = {
+  border: "1px solid #414951", borderRadius: 1, p: 1, bgcolor: "#080b0f",
+  overflowX: "auto",
+};
+const badgeStyle = {
+  display: "inline-flex", alignItems: "center", justifyContent: "center",
+  fontSize: 12, fontWeight: 700, borderRadius: "4px", height: 24, px: 1.25,
+};
+
+function ChartHeading({ title }) {
+  return <Box sx={{ display: "flex", gap: 1, mb: 1 }}>
+    <Box component="h3" sx={{ ...badgeStyle, m: 0, color: "#fff", bgcolor: "#ad4037" }}>{title}</Box>
+    <Box component="button" disabled sx={{ ...badgeStyle, border: "1px solid #55606b", bgcolor: "#20262e", color: "#bbc4ce" }}>
+      31H보기
     </Box>
-    <Typography variant="caption" component="div" sx={{ mt: 1 }}>십매표</Typography>
+  </Box>;
+}
+
+function PatternBoard({ rows, rounds, number, active, matchedRounds, ten = false }) {
+  return <Box>
+    <Box sx={{ ...badgeStyle, height: 20, minWidth: 36, mb: 0.5, px: 0.5,
+      bgcolor: active ? "#d32f2f" : "#282e36", color: active ? "#fff" : "#d5dce4" }}>
+      {number}번
+    </Box>
+    <Box data-gh-pattern-row={ten ? undefined : number - 1} role="img"
+      aria-label={`${ten ? "십매 " : ""}${number}번 짝대기판`}
+      sx={{ ...gridStyle, gridTemplateColumns: `repeat(${rows[0].length}, 16px)`, gridAutoRows: "16px" }}>
+      {rows.flatMap((row, r) => Array.from(row, (side, c) => {
+        const round = rounds?.[r * row.length + c];
+        const matched = matchedRounds?.has(round);
+        return <Box key={`${r}-${c}`} title={round ? `${round}회 · ${side}` : undefined}
+          sx={{ bgcolor: matched ? "#173B73" : "#11161d", display: "grid", placeItems: "center" }}>
+          {colors[side] && <Box sx={{ width: 17, height: 4, bgcolor: colors[side], transform: "rotate(-40deg)" }} />}
+        </Box>;
+      }))}
+    </Box>
+  </Box>;
+}
+
+function TenRoundTable({ boards }) {
+  return (
     <Box sx={{ ...gridStyle, gridTemplateColumns: "repeat(7, 27px)", gridTemplateRows: "repeat(10, 27px)", gridAutoFlow: "column" }}>
       {Array.from({ length: 70 }, (_, index) => {
         const round = index + 1;
@@ -35,6 +58,40 @@ export default function GhShoeBoards({ boards }) {
           {side ? <GhCircle type={side} size={22} label={round} /> : round}
         </Box>;
       })}
+    </Box>
+  );
+}
+
+export default function GhShoeBoards({ boards }) {
+  if (!boards) return null;
+  const matchedRounds = new Set(boards.matched_pattern_rounds);
+  const tenMatchedRounds = new Set(boards.ten_matched_pattern_rounds);
+  return <Box sx={{ mb: 1.5, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1 }}>
+    <Box component="section" aria-label="육매판 행별 패턴판" sx={sectionStyle}>
+      <ChartHeading title="6매차트" />
+      <Box sx={{ display: "flex", gap: 1 }}>
+        {boards.patterns.map((rows, index) => <PatternBoard key={index} rows={rows}
+          matchedRounds={matchedRounds}
+          rounds={boards.pattern_rounds?.[index]} number={index + 1} active={boards.active_pattern === index + 1} />)}
+      </Box>
+    </Box>
+    <Box component="section" aria-label="10매차트" sx={sectionStyle}>
+      <Box sx={{ display: "flex", gap: 2, width: 862 }}>
+        <Box>
+          <ChartHeading title="10매차트" />
+          <TenRoundTable boards={boards} />
+        </Box>
+        <Box aria-label="십매표 행별 패턴판" sx={{ display: "grid", flex: 1,
+          gridTemplateColumns: "repeat(5, max-content)", justifyContent: "space-between",
+          alignContent: "space-between", pt: 1 }}>
+          {boards.ten_patterns?.map((rows, index) => <PatternBoard key={index} ten rows={rows}
+            active={boards.ten_active_pattern === index + 1} matchedRounds={tenMatchedRounds}
+            rounds={boards.ten_pattern_rounds[index]} number={index + 1} />)}
+        </Box>
+      </Box>
+    </Box>
+    <Box component="section" aria-label="TN999" sx={{ ...sectionStyle, minHeight: 112 }}>
+      <Typography component="h3" sx={{ ...badgeStyle, color: "#ff847a", bgcolor: "#382322" }}>TN999</Typography>
     </Box>
   </Box>;
 }
