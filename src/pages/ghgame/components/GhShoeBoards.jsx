@@ -1,6 +1,7 @@
-import { Box, Typography } from "@mui/material";
+import { Box } from "@mui/material";
 
 import { GhCircle, CELL_BG } from "./GhCircle";
+import GhTn999Preview from "./GhTn999Preview";
 
 const colors = { P: "#1976d2", B: "#d32f2f" };
 const gridStyle = {
@@ -90,8 +91,6 @@ export default function GhShoeBoards({ boards }) {
         </Box>
       </Box>
     </Box>
-    <Box component="section" aria-label="TN999" sx={{ ...sectionStyle, minHeight: 112 }}>
-      <Typography component="h3" sx={{ ...badgeStyle, color: "#ff847a", bgcolor: "#382322" }}>TN999</Typography>
-    </Box>
+    <GhTn999Preview columns={boards.tn999_streaks} analysis={boards.tn999_analysis} />
   </Box>;
 }
