@@ -1477,7 +1477,8 @@ export default function GhUserGamePage() {
           applyGameData(merged);
         }
         if (options.diagnostic) reportAutoDiagnostic(options.diagnostic, "round_applied", { response: res });
-      } catch (err) {
+      } catch (initialError) {
+        let err = initialError;
         if (err.code === "GH_VIEW_RESYNC" && guard.canApply(ticket)) {
           incrementalViewRef.current.reset();
           try {
@@ -2581,6 +2582,72 @@ export default function GhUserGamePage() {
     </Box>
   );
 
+  const gameTools = (
+    <Box sx={{
+      display: "flex", alignItems: "center", gap: 1, mb: 1.5, px: 1, py: 0.7,
+      border: "1px solid rgba(255,193,7,0.45)", borderRadius: 1,
+      backgroundColor: "rgba(255,193,7,0.06)", flexWrap: "wrap",
+    }}>
+      {isAdmin && <>
+        <Typography variant="caption" sx={{ color: "#ffc107", fontWeight: "bold" }}>어드민 도구</Typography>
+        <Button
+          size="small"
+          variant="outlined"
+          color="warning"
+          disabled={processing || slotBusy || autoStatus.running || replay.active || !gameId || !selectedSlotNo}
+          onClick={openShoeCopy}
+        >
+          기존슈
+        </Button>
+        {autoStatus.running && (
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>오토 실행 중에는 사용할 수 없습니다.</Typography>
+        )}
+        {shoeCopyProgress.total > 0 && (
+          <Typography variant="caption" sx={{ color: shoeCopyProgress.active ? "#ffc107" : "#4caf50", fontWeight: "bold" }}>
+            {shoeCopyProgress.active ? "기존 슈 입력 중" : "기존 슈 입력 완료"}
+            {` ${shoeCopyProgress.completed}/${shoeCopyProgress.total}`}
+          </Typography>
+        )}
+      </>}
+      <Button
+        size="small"
+        variant="outlined"
+        onClick={() => setReplayControlsOpen((open) => !open)}
+        disabled={processing || replayLoading || !gameId}
+      >
+        리플
+      </Button>
+      {isAdmin && <Button size="small" variant="outlined" color="secondary" onClick={openMaxMissPopup} disabled={!roundStateLower}>
+        고연패
+      </Button>}
+      {(replay.active || replayControlsOpen) && (
+        <>
+          <Button size="small" onClick={() => moveReplay(-10)} disabled={replayLoading || (replay.active ? replay.roundNum : strategyResults.length) <= 1}>-10</Button>
+          <Button size="small" onClick={() => moveReplay(-1)} disabled={replayLoading || (replay.active ? replay.roundNum : strategyResults.length) <= 1}>이전</Button>
+          <Button size="small" onClick={() => moveReplay(1)} disabled={!replay.active || replayLoading || replay.roundNum >= replay.totalRounds}>다음</Button>
+          <Button size="small" onClick={() => moveReplay(10)} disabled={!replay.active || replayLoading || replay.roundNum >= replay.totalRounds}>+10</Button>
+          <TextField
+            size="small"
+            type="number"
+            value={replayRoundInput}
+            onChange={(event) => setReplayRoundInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") moveReplayTo();
+            }}
+            inputProps={{ min: 1, max: replay.active ? replay.totalRounds : strategyResults.length }}
+            sx={{ width: 82 }}
+            disabled={replayLoading}
+          />
+          <Button size="small" onClick={() => moveReplayTo()} disabled={replayLoading || !replayRoundInput}>이동</Button>
+          <Button size="small" onClick={openReplay} disabled={replayLoading}>다른 게임</Button>
+          {replay.active && (
+            <Button size="small" color="warning" onClick={exitReplay} disabled={replayLoading}>리플레이 종료</Button>
+          )}
+        </>
+      )}
+    </Box>
+  );
+
   return (
     <Box sx={{
       p: isMobile ? 0.75 : 1.5, color: "#edf1f5", backgroundColor: "#000",
@@ -2612,69 +2679,7 @@ export default function GhUserGamePage() {
       {autoStatus.running && autoStatus.phase === "waiting_new_shoe" && autoStatus.sync_notice && (
         <Alert severity="info" sx={{ mb: 1 }}>{autoStatus.sync_notice}</Alert>
       )}
-      <Box sx={{
-        display: "flex", alignItems: "center", gap: 1, mb: 1.5, px: 1, py: 0.7,
-        border: "1px solid rgba(255,193,7,0.45)", borderRadius: 1,
-        backgroundColor: "rgba(255,193,7,0.06)", flexWrap: "wrap",
-      }}>
-        {isAdmin && <>
-          <Typography variant="caption" sx={{ color: "#ffc107", fontWeight: "bold" }}>어드민 도구</Typography>
-          <Button
-            size="small"
-            variant="outlined"
-            color="warning"
-            disabled={processing || slotBusy || autoStatus.running || replay.active || !gameId || !selectedSlotNo}
-            onClick={openShoeCopy}
-          >
-            기존슈
-          </Button>
-          {autoStatus.running && (
-            <Typography variant="caption" sx={{ color: "text.secondary" }}>오토 실행 중에는 사용할 수 없습니다.</Typography>
-          )}
-          {shoeCopyProgress.total > 0 && (
-            <Typography variant="caption" sx={{ color: shoeCopyProgress.active ? "#ffc107" : "#4caf50", fontWeight: "bold" }}>
-              {shoeCopyProgress.active ? "기존 슈 입력 중" : "기존 슈 입력 완료"}
-              {` ${shoeCopyProgress.completed}/${shoeCopyProgress.total}`}
-            </Typography>
-          )}
-        </>}
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={() => setReplayControlsOpen((open) => !open)}
-            disabled={processing || replayLoading || !gameId}
-          >
-            리플
-          </Button>
-          {isAdmin && <Button size="small" variant="outlined" color="secondary" onClick={openMaxMissPopup} disabled={!roundStateLower}>
-            고연패
-          </Button>}
-          {(replay.active || replayControlsOpen) && (
-            <>
-              <Button size="small" onClick={() => moveReplay(-10)} disabled={replayLoading || (replay.active ? replay.roundNum : strategyResults.length) <= 1}>-10</Button>
-              <Button size="small" onClick={() => moveReplay(-1)} disabled={replayLoading || (replay.active ? replay.roundNum : strategyResults.length) <= 1}>이전</Button>
-              <Button size="small" onClick={() => moveReplay(1)} disabled={!replay.active || replayLoading || replay.roundNum >= replay.totalRounds}>다음</Button>
-              <Button size="small" onClick={() => moveReplay(10)} disabled={!replay.active || replayLoading || replay.roundNum >= replay.totalRounds}>+10</Button>
-              <TextField
-                size="small"
-                type="number"
-                value={replayRoundInput}
-                onChange={(event) => setReplayRoundInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") moveReplayTo();
-                }}
-                inputProps={{ min: 1, max: replay.active ? replay.totalRounds : strategyResults.length }}
-                sx={{ width: 82 }}
-                disabled={replayLoading}
-              />
-              <Button size="small" onClick={() => moveReplayTo()} disabled={replayLoading || !replayRoundInput}>이동</Button>
-              <Button size="small" onClick={openReplay} disabled={replayLoading}>다른 게임</Button>
-              {replay.active && (
-                <Button size="small" color="warning" onClick={exitReplay} disabled={replayLoading}>리플레이 종료</Button>
-              )}
-            </>
-          )}
-      </Box>
+      {!isAdmin && gameTools}
       {/* 빅로드 표시만 교체한다. 결과 수신·베팅·정산 상태는 계속 갱신한다. */}
       {showAutoOnly ? (
         <Box role="status" aria-live="polite" sx={{
@@ -3058,6 +3063,7 @@ export default function GhUserGamePage() {
 
           {isAdmin && <>
             <GhShoeBoards boards={roundState?.shoe_boards} />
+            {gameTools}
             {roundState && <GhCurrentBetConditions
               config={roundStateLower?.user_options_snapshot?.config ?? config?.user_options_snapshot?.config ?? config}
               roundState={roundStateLower}
