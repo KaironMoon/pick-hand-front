@@ -3,8 +3,7 @@ import { GH_GAMES_API } from "@/constants/api-url";
 import apiCaller from "@/services/api-caller";
 import "./GhPatternStats.css";
 
-const beadRows = [1, 2, 3, 4, 5, 6];
-const positions = Array.from({ length: 12 }, (_, i) => i + 1);
+const numbers = length => Array.from({ length }, (_, i) => i + 1);
 
 function PatternCells({ pattern }) {
   return Array.from(pattern, (side, i) => <td key={i} data-side={side}>{side}</td>);
@@ -15,7 +14,7 @@ function PrefixTable({ data }) {
   return <table aria-label={`첫 ${size}회차 패턴별 후속 3판`}>
     <thead><tr>
       <th aria-label="번호" />
-      {positions.slice(0, size).map(n => <th key={n}>{n}</th>)}
+      {numbers(size).map(n => <th key={n}>{n}</th>)}
       <th>발동</th>
       {outcomes.flatMap(pattern => [
         <th key={pattern} className="split">{size + 1}</th>,
@@ -39,16 +38,17 @@ function PrefixTable({ data }) {
   </table>;
 }
 
-function BeadTable({ data, selectSize }) {
+function BeadTable({ data, selectSize, board, columns }) {
+  const positions = numbers(columns);
   const { size, row, rows, outcomes } = data;
-  return <table aria-label={`6매${row} 패턴별 다음 결과`}>
+  return <table aria-label={`${board}매${row} 패턴별 다음 결과`}>
     <thead><tr>
       <th>발동</th>
       {positions.map(n => <th key={n}>
         {n < 4 ? n : <button type="button" aria-pressed={n === size + 1}
           aria-label={`${n}번째 결과`} onClick={() => selectSize(n - 1)}>{n}</button>}
       </th>)}
-      {size === 11 && <th>횟수</th>}
+      {size === columns - 1 && <th>횟수</th>}
     </tr></thead>
     <tbody>{rows.flatMap(({ pattern, total, counts }) => outcomes.map((next, i) =>
       <tr key={pattern + next}>
@@ -62,13 +62,15 @@ function BeadTable({ data, selectSize }) {
   </table>;
 }
 
-function StatsPanel({ bead = false }) {
+function StatsPanel({ board = 0 }) {
+  const bead = board > 0;
+  const columns = board === 10 ? 7 : 12;
   const [query, setQuery] = useState({ row: bead ? 1 : 0, size: bead ? 3 : 6, page: 1 });
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const { size, row, page } = query;
-  const title = bead ? "6매 행별 통계" : "슈 시작 패턴 통계";
+  const title = bead ? `${board}매 행별 통계` : "슈 시작 패턴 통계";
 
   useEffect(() => {
     let active = true;
@@ -76,7 +78,7 @@ function StatsPanel({ bead = false }) {
     async function refresh() {
       try {
         if (!document.hidden) {
-          const response = await apiCaller.get(GH_GAMES_API.PATTERN_STATS, query);
+          const response = await apiCaller.get(GH_GAMES_API.PATTERN_STATS, bead ? { ...query, board } : query);
           if (active) {
             setData(response.data);
             setFailed(false);
@@ -92,7 +94,7 @@ function StatsPanel({ bead = false }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [query, retry]);
+  }, [query, retry, bead, board]);
 
   function select(change) {
     setQuery({ ...query, page: 1, ...change });
@@ -102,12 +104,12 @@ function StatsPanel({ bead = false }) {
 
   return <section className="gh-pattern-stats" aria-label={title}>
     <div className="tools">
-      {(bead ? beadRows : [6, 12]).map(n =>
+      {(bead ? numbers(board) : [6, 12]).map(n =>
         <button type="button" key={n} aria-pressed={n === (bead ? row : size)}
           onClick={() => select(bead ? { row: n } : { size: n })}>
-          {bead ? `6매${n}` : `1~${n}`}
+          {bead ? `${board}매${n}` : `1~${n}`}
         </button>)}
-      {bead && <span>다음 결과 선택 · 4~12</span>}
+      {bead && <span>다음 결과 선택 · 4~{columns}</span>}
       {data?.pages > 1 && <div className="pages">
         <button type="button" disabled={page === 1} onClick={() => select({ page: page - 1 })}>이전</button>
         <select aria-label={`${title} 페이지`} value={page} onChange={e => select({ page: Number(e.target.value) })}>
@@ -120,7 +122,7 @@ function StatsPanel({ bead = false }) {
     {failed && <div role="alert">통계를 불러오지 못했습니다. <button type="button" onClick={() => setRetry(n => n + 1)}>다시 시도</button></div>}
     {!data && !failed && <span role="status">통계 조회 중…</span>}
     {data && <div className="grid-scroll" key={`${row}-${size}-${page}`} tabIndex={0}>
-      {bead ? <BeadTable data={data} selectSize={value => select({ size: value })} /> : <PrefixTable data={data} />}
+      {bead ? <BeadTable board={board} columns={columns} data={data} selectSize={value => select({ size: value })} /> : <PrefixTable data={data} />}
     </div>}
   </section>;
 }
@@ -128,6 +130,7 @@ function StatsPanel({ bead = false }) {
 export default memo(function GhPatternStats() {
   return <>
     <StatsPanel />
-    <StatsPanel bead />
+    <StatsPanel board={6} />
+    <StatsPanel board={10} />
   </>;
 });

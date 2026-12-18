@@ -64,6 +64,7 @@ const GH_GAMES_API = {
   NEXT: "/api/v1/gh/games/next",
   LAST_ACTIVE: "/api/v1/gh/games/last-active",
   PATTERN_STATS: "/api/v1/gh/games/pattern-stats",
+  PATTERN_COMPARE: "/api/v1/gh/games/pattern-stats/compare",
   SHOE_COPY_PROCESS: "/api/v1/gh/games/shoe-copy/process",
   SHOE_COPY_PROGRESS: (id) => `/api/v1/gh/games/${id}/shoe-copy-progress`,
   SHOE_COPY_PREVIEW: (id) => `/api/v1/gh/games/shoe-copy/${id}`,
