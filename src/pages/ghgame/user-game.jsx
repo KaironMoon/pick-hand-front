@@ -783,7 +783,6 @@ function applyActualBetAttempt(roundState, data) {
 }
 
 function GhBettingSummaryPanel({
-  adminTools,
   roundState,
   selectedMode,
   keepCount,
@@ -1003,7 +1002,6 @@ function GhBettingSummaryPanel({
         sixOnePick={pickView?.six_one_next?.pick}
         strategyStreaks={pickView?.strategy_streaks}
       />
-      {adminTools}
       {/* 육매판 — 타이를 포함한 슈 결과 */}
       <Box sx={{
         width: "fit-content",
@@ -3033,7 +3031,6 @@ export default function GhUserGamePage() {
 
               </Box>
           <GhBettingSummaryPanel
-            adminTools={isAdmin && gameTools}
             key={`${selectedSlotNo}:${gameId ?? "empty"}`}
             roundState={roundState}
             selectedMode={autoPlayMode}
@@ -3095,6 +3092,7 @@ export default function GhUserGamePage() {
           {/* /1|2 row */}
 
           {isAdmin && <>
+            {gameTools}
             <GhShoeBoards gameId={gameId} boards={roundState?.shoe_boards} />
             {roundState && <GhCurrentBetConditions
               config={roundStateLower?.user_options_snapshot?.config ?? config?.user_options_snapshot?.config ?? config}
