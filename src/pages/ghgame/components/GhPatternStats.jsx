@@ -38,14 +38,14 @@ function PrefixTable({ data }) {
   </table>;
 }
 
-function BeadTable({ data, selectSize, board, columns }) {
+function BeadTable({ data, selectSize, board, columns, minSize }) {
   const positions = numbers(columns);
   const { size, row, rows, outcomes } = data;
   return <table aria-label={`${board}매${row} 패턴별 다음 결과`}>
     <thead><tr>
       <th>발동</th>
       {positions.map(n => <th key={n}>
-        {n < 4 ? n : <button type="button" aria-pressed={n === size + 1}
+        {n <= minSize ? n : <button type="button" aria-pressed={n === size + 1}
           aria-label={`${n}번째 결과`} onClick={() => selectSize(n - 1)}>{n}</button>}
       </th>)}
       {size === columns - 1 && <th>횟수</th>}
@@ -64,8 +64,9 @@ function BeadTable({ data, selectSize, board, columns }) {
 
 function StatsPanel({ board = 0 }) {
   const bead = board > 0;
+  const minSize = board === 10 ? 2 : 3;
   const columns = board === 10 ? 7 : 12;
-  const [query, setQuery] = useState({ row: bead ? 1 : 0, size: bead ? 3 : 6, page: 1 });
+  const [query, setQuery] = useState({ row: bead ? 1 : 0, size: bead ? minSize : 6, page: 1 });
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -109,7 +110,7 @@ function StatsPanel({ board = 0 }) {
           onClick={() => select(bead ? { row: n } : { size: n })}>
           {bead ? `${board}매${n}` : `1~${n}`}
         </button>)}
-      {bead && <span>다음 결과 선택 · 4~{columns}</span>}
+      {bead && <span>다음 결과 선택 · {minSize + 1}~{columns}</span>}
       {data?.pages > 1 && <div className="pages">
         <button type="button" disabled={page === 1} onClick={() => select({ page: page - 1 })}>이전</button>
         <select aria-label={`${title} 페이지`} value={page} onChange={e => select({ page: Number(e.target.value) })}>
@@ -122,7 +123,7 @@ function StatsPanel({ board = 0 }) {
     {failed && <div role="alert">통계를 불러오지 못했습니다. <button type="button" onClick={() => setRetry(n => n + 1)}>다시 시도</button></div>}
     {!data && !failed && <span role="status">통계 조회 중…</span>}
     {data && <div className="grid-scroll" key={`${row}-${size}-${page}`} tabIndex={0}>
-      {bead ? <BeadTable board={board} columns={columns} data={data} selectSize={value => select({ size: value })} /> : <PrefixTable data={data} />}
+      {bead ? <BeadTable board={board} columns={columns} minSize={minSize} data={data} selectSize={value => select({ size: value })} /> : <PrefixTable data={data} />}
     </div>}
   </section>;
 }
