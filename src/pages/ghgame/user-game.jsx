@@ -9,6 +9,7 @@ import { supportAdminUsername } from "@/services/gh-support-service";
 import autoService from "@/services/auto-service";
 import AutoStartDialog from "../t9game/components/AutoStartDialog";
 import { GhCircle, CELL_BG } from "./components/GhCircle";
+import GhShuffleShoeDialog from "./components/GhShuffleShoeDialog";
 import GhShoeBoards from "./components/GhShoeBoards";
 import { GhCurrentBetConditions } from "./components/GhFrontBetOptions";
 import GhResultInputRow from "./components/GhResultInputRow";
@@ -1136,6 +1137,7 @@ export default function GhUserGamePage() {
   const [slotBusy, setSlotBusy] = useState(false);
   const slotBusyRef = useRef(false);
   const [showEndConfirm, setShowEndConfirm] = useState(false);
+  const [shufflePanel, setShufflePanel] = useState(null);
   const [shoeCopyOpen, setShoeCopyOpen] = useState(false);
   const [shoeSourceType, setShoeSourceType] = useState(() => loadShoeCopySourceType(
     SHOE_COPY_SOURCE_STORAGE_KEYS.gh,
@@ -2255,6 +2257,26 @@ export default function GhUserGamePage() {
     }
   };
 
+  const shuffleDisabled = inputLocked || slotBusy || autoStatus.running || replay.active || !gameId || !selectedSlotNo;
+  const closeShuffle = useCallback(() => setShufflePanel(null), []);
+  const generateShuffleShoe = async (mode) => {
+    if (processingRef.current || shufflePanel?.gameId !== gameId || shuffleDisabled) return;
+    processingRef.current = true;
+    setProcessing(true);
+    try {
+      const { data } = await apiCaller.post(GH_GAMES_API.SHUFFLE_SHOE,
+        { game_id: gameId, ...mode }, { timeout: 5 * 60 * 1000 });
+      return data;
+    } finally {
+      try {
+        await Promise.all([restoreGame(gameId), refreshGameSlots().catch(() => {})]);
+      } finally {
+        processingRef.current = false;
+        setProcessing(false);
+      }
+    }
+  };
+
   const openShoeCopy = () => {
     if (autoStatus.running) {
       setRejectMsg("오토 실행 중에는 기존 슈 입력 기능을 사용할 수 없습니다.");
@@ -2598,6 +2620,14 @@ export default function GhUserGamePage() {
           onClick={openShoeCopy}
         >
           기존슈
+        </Button>
+        <Button size="small" variant="outlined" color="warning"
+          disabled={shuffleDisabled} aria-expanded={shufflePanel?.gameId === gameId}
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            setShufflePanel(shufflePanel?.gameId === gameId ? null : { gameId, left: rect.left, top: rect.bottom + 6 });
+          }}>
+          8덱셔플슈
         </Button>
         {autoStatus.running && (
           <Typography variant="caption" sx={{ color: "text.secondary" }}>오토 실행 중에는 사용할 수 없습니다.</Typography>
@@ -3062,7 +3092,7 @@ export default function GhUserGamePage() {
           {/* /1|2 row */}
 
           {isAdmin && <>
-            <GhShoeBoards boards={roundState?.shoe_boards} />
+            <GhShoeBoards gameId={gameId} boards={roundState?.shoe_boards} />
             {gameTools}
             {roundState && <GhCurrentBetConditions
               config={roundStateLower?.user_options_snapshot?.config ?? config?.user_options_snapshot?.config ?? config}
@@ -3204,6 +3234,11 @@ export default function GhUserGamePage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {isAdmin && gameId && shufflePanel?.gameId === gameId && (
+        <GhShuffleShoeDialog gameId={gameId} anchor={shufflePanel} disabled={shuffleDisabled}
+          shoe={roundState?.shoe_boards?.shoe} onClose={closeShuffle} onGenerate={generateShuffleShoe} />
+      )}
 
       <Dialog
         open={shoeCopyOpen}

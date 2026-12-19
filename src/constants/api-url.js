@@ -65,6 +65,8 @@ const GH_GAMES_API = {
   LAST_ACTIVE: "/api/v1/gh/games/last-active",
   PATTERN_STATS: "/api/v1/gh/games/pattern-stats",
   PATTERN_COMPARE: "/api/v1/gh/games/pattern-stats/compare",
+  SHUFFLE_STATUS: (id) => `/api/v1/gh/games/${id}/shuffle-shoe`,
+  SHUFFLE_SHOE: "/api/v1/gh/games/shuffle-shoe",
   SHOE_COPY_PROCESS: "/api/v1/gh/games/shoe-copy/process",
   SHOE_COPY_PROGRESS: (id) => `/api/v1/gh/games/${id}/shoe-copy-progress`,
   SHOE_COPY_PREVIEW: (id) => `/api/v1/gh/games/shoe-copy/${id}`,
