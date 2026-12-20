@@ -8,6 +8,7 @@ import GhPatternStats from "./GhPatternStats";
 import GhTn999Preview from "./GhTn999Preview";
 
 const colors = { P: "#1976d2", B: "#d32f2f" };
+const pickColors = { B: "#F79646", P: "#99CCFF" };
 const gridStyle = {
   display: "grid", gap: "1px", p: "1px", bgcolor: "#55606b", width: "fit-content",
 };
@@ -124,6 +125,7 @@ function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds,
         const predicted = preview?.position === position;
         const round = predicted ? preview.round : rounds?.[position];
         const direction = predicted ? preview.side : side;
+        const color = (predicted ? pickColors : colors)[direction];
         const status = picks?.statuses?.[round];
         const caption = predicted ? "발동픽" : status === "hit" ? "적중" : status === "miss" ? "미적중" : "";
         const matched = matchedRounds?.has(round);
@@ -131,12 +133,12 @@ function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds,
         return <Box key={`${r}-${c}`} title={round ? `${round}회 · ${direction}${caption ? " · " + caption : ""}` : undefined}
           sx={{ bgcolor: CELL_BG[status] || (matched ? "#173B73" : "#11161d"),
             boxShadow: predicted ? "inset 0 0 0 1px #fff" : undefined, display: "grid", placeItems: "center" }}>
-          {colors[direction] && (showRounds
-            ? <Box sx={{ width: diameter, height: diameter, borderRadius: "50%", bgcolor: colors[direction],
-                color: "#fff", fontSize: 10, fontWeight: 700, lineHeight: `${diameter}px`, textAlign: "center" }}>
+          {color && (showRounds
+            ? <Box sx={{ width: diameter, height: diameter, borderRadius: "50%", bgcolor: color,
+                color: predicted ? "#111" : "#fff", fontSize: 10, fontWeight: 700, lineHeight: `${diameter}px`, textAlign: "center" }}>
                 {round}
               </Box>
-            : <Box sx={{ width: 17, height: 4, bgcolor: colors[direction], transform: "rotate(-40deg)" }} />)}
+            : <Box sx={{ width: 17, height: 4, bgcolor: color, transform: "rotate(-40deg)" }} />)}
         </Box>;
       }))}
     </Box>
@@ -175,10 +177,11 @@ function TenAxisTable({ cells }) {
       return <Box key={round} role="img" aria-label={label} title={label}
         sx={{ display: "grid", placeItems: "center", fontSize: 12,
           color: "#9aa4ae", bgcolor: CELL_BG[status] || "#000" }}>
-        {status === "axis" || status === "stop"
+        {status === "pick" || status === "axis" || status === "stop"
           ? <Box sx={{ width: 22, height: 22, borderRadius: "50%", display: "grid", placeItems: "center",
-              bgcolor: status === "axis" ? "#006cff" : "#9e9e9e", color: "#fff", fontWeight: 700 }}>
-              {status === "axis" ? "축" : "N"}
+              bgcolor: status === "pick" ? pickColors[side] : status === "axis" ? colors[side] : "#9e9e9e",
+              color: status === "pick" ? "#111" : "#fff", fontWeight: 700 }}>
+              {status === "pick" ? round : status === "axis" ? "축" : "N"}
             </Box>
           : side ? <GhCircle type={side} size={22} label={round} /> : round}
       </Box>;
@@ -223,7 +226,7 @@ export default function GhShoeBoards({ boards, gameId }) {
         <TenAxisTable cells={boards.ten_axis_cells} />
       </Box>
     </Box>
-    <GhTn999Preview columns={boards.tn999_streaks} analysis={boards.tn999_analysis} />
+    <GhTn999Preview columns={boards.tn999_streaks} analysis={boards.tn999_analysis} road={boards.tn999_road} />
     <GhPatternStats />
   </Box>;
 }

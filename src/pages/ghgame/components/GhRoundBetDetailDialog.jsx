@@ -21,7 +21,7 @@ function SummaryTable({ title, headers, values, rowHeight }) {
 
 const sectionStyle = { display: "grid", gap: 1.5, py: 2 };
 
-export default function GhRoundBetDetailDialog({ open, onClose, round, summary }) {
+export default function GhRoundBetDetailDialog({ open, onClose, round, summary, wager }) {
   const s = summary;
   const pick = s?.pick === "B" ? "Banker" : s?.pick === "P" ? "Player" : "";
   const mode = labels[s?.mode];
@@ -41,9 +41,14 @@ export default function GhRoundBetDetailDialog({ open, onClose, round, summary }
   return <Dialog open={open} onClose={onClose} fullWidth maxWidth="md" aria-labelledby="gh-round-bet-detail-title">
     <DialogTitle id="gh-round-bet-detail-title">{round}회차 배팅 상세</DialogTitle>
     <DialogContent dividers>
+      {wager?.pick_cycle?.hz_only && <Typography fontWeight={700} sx={{ mb: 2 }}>
+        {wager.hz && wager.amount > 0
+          ? `${wager.hz.strategy} · ${wager.hz.orange ? "주황색" : "기본"} ${wager.hz.step}단계 · ${wager.side} ${wager.amount}P ${({ hit: "적중", miss: "미적중" })[wager.status] || ""}`
+          : "1HZ·23HZ 대기"}
+      </Typography>}
       <Box component="section" sx={sectionStyle}>
         {s ? <>
-          <Typography variant="h6">픽사용</Typography>
+          <Typography variant="h6">{wager?.pick_cycle?.hz_only ? "TN999 기준 픽" : "픽사용"}</Typography>
           <Typography fontWeight={600}>
             대분류 {s.source}&#x3000; 소분류 {selected || "—"}&#x3000; 배팅전략 {[s.mode === "61-H" || s.mode === s.method ? null : mode, method && `${method} ${s.maximum}단계`].filter(Boolean).join(" · ")}
           </Typography>

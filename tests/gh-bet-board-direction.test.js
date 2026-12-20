@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { resolveBetBoardDirection, resultChipDirection } from "../src/pages/ghgame/bet-board-direction.js";
+import { resolveBetBoardDirection, resultChipDirection, planned41hDirection } from "../src/pages/ghgame/bet-board-direction.js";
 
 test("result chip follows the current saved manual selection even without a wager", () => {
   for (const direction of ["B", "P"]) {
@@ -36,4 +36,12 @@ test("GH chip waits when the server has no final board direction", () => {
     globalhit_aggregate: { direction: "B" },
   }), null);
   assert.equal(resolveBetBoardDirection(null), null);
+});
+
+test("HZ chip and amount cells never expose a TN999 reference as a wager", () => {
+  const signal = { mode: "41-H", direction: "B", manual: true, hz_only: true };
+  assert.equal(planned41hDirection(signal), null);
+  assert.equal(resultChipDirection(null, signal, false), null);
+  assert.equal(resultChipDirection("P", signal, false), "P");
+  assert.equal(resultChipDirection("P", signal, true), "P");
 });

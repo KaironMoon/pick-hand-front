@@ -33,3 +33,12 @@ test("auto mode keeps the pick martin amount while showing the pending direction
     },
   );
 });
+
+test("HZ uses the amount board in manual mode and the scaled pending order in auto", () => {
+  const state = { ...roundState, hz_current: { strategy: "23HZ", step: 3, direction: "B", amount: 4 } };
+  assert.deepEqual(resolvePickMartinSummary(state, {}), { step: 3, direction: "B", amount: 4 });
+  assert.deepEqual(resolvePickMartinSummary(state, { running: true, pending_direction: "B", pending_amount_p: 0.4 }),
+    { step: 3, direction: "B", amount: 0.4 });
+  assert.deepEqual(resolvePickMartinSummary({ ...state, hz_current: { amount: 0, direction: null } }, {}),
+    { step: null, amount: 0, direction: null });
+});

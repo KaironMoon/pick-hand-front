@@ -10,6 +10,7 @@ import autoService from "@/services/auto-service";
 import AutoStartDialog from "../t9game/components/AutoStartDialog";
 import { GhCircle, CELL_BG } from "./components/GhCircle";
 import GhShuffleShoeDialog from "./components/GhShuffleShoeDialog";
+import GhHzSettings from "./components/GhHzSettings";
 import GhShoeBoards from "./components/GhShoeBoards";
 import { GhCurrentBetConditions } from "./components/GhFrontBetOptions";
 import GhResultInputRow from "./components/GhResultInputRow";
@@ -146,6 +147,18 @@ function GoalStatusBar({ roundState, autoStatus, gameSlots, gameId, onSlotSelect
           </Box>
         );
       })}
+      <Box role="group" aria-label="전략 설정" sx={{
+        display: "flex", alignItems: "center", flexWrap: "wrap", gap: "3px", ml: 0.75,
+        "& > button": { height: 28, minWidth: 35, px: 0.5, fontSize: 12, fontWeight: 700,
+          fontFamily: "inherit", color: "#fff", border: "1px solid #aaa", whiteSpace: "nowrap" },
+        "& > button:disabled": { bgcolor: "#000", cursor: "default", opacity: 1, WebkitTextFillColor: "#fff" },
+      }}>
+        {["10", "6A", "6G", "10-2", "10G", "16", "112", "DGT", "1HZ·23HZ", "TN9"].map(label =>
+          label === "1HZ·23HZ"
+            ? <GhHzSettings key={label} blocked={slotSelectionBlocked || autoStatus.running || gameSlots.some(slot => slot.auto_running)} />
+            : <button key={label} type="button" disabled title={label + " 준비 중"}>{label}</button>
+        )}
+      </Box>
       {items.map((item) => {
         const text = formatGoalIndicator(item);
         const title = item.target > 0
@@ -686,6 +699,7 @@ function GhRoundAmountTable({
           const z2Wager = amountMode !== "actual"
             ? (isVirtualZ2 ? virtualBets?.rounds?.[idx]?.martin_z2_wager : strategyCells[idx]?.martin_z2_wager)
             : actualCells[idx]?.server_martin_z2_wager;
+          const hz = strategyCells[idx]?.hz;
           const shownAmount = held || virtualBet ? 0 : cells[idx]?.amount;
           const martinAmount = z2Wager ? z2Wager.amount : martinNetAmount(strategyCells[idx]);
           const showMartinAmount = Boolean(z2Wager) || (!held && !virtualBet && amountMode !== "actual" && martinAmount > 0);
@@ -711,6 +725,8 @@ function GhRoundAmountTable({
                 }),
               }}>{idx + 1}</Box>
               <Box sx={{ color: "#fff", fontSize: showMartinAmount ? 9 : 11, fontWeight: "bold", textAlign: "right", pr: 0.4, whiteSpace: "nowrap" }}>
+                {hz && shownAmount > 0 && <span style={{ display: "block", fontSize: 9,
+                  color: hz.orange ? "#ffb74d" : "#cce5ff" }}>{hz.strategy} · {hz.step}단계</span>}
                 {fmt(shownAmount)}
                 {showMartinAmount && <span style={{
                   color: z2Wager && isVirtualZ2 ? "#ffcdd2" : hasMartinZBet(strategyCells[idx]) ? "#ef5350" : "inherit",
@@ -727,6 +743,7 @@ function GhRoundAmountTable({
         open={detailOpen}
         onClose={() => setDetailSelection(null)}
         round={detailSelection === null ? null : detailSelection.index + 1}
+        wager={selectedBetCell}
         summary={selectedBetCell?.pick_summary}
       />
     </Box>
@@ -916,7 +933,7 @@ function GhBettingSummaryPanel({
             fontSize: 13,
             fontWeight: "bold",
           }}>
-            <span>{step}S</span>
+            <span>{roundState?.hz_current?.strategy} {step == null ? "대기" : `${step}S`}</span>
             <span>{Number(amount || 0).toFixed(1)}P</span>
           </Box>
 
@@ -1209,7 +1226,7 @@ export default function GhUserGamePage() {
   const virtualBetRounds = roundState?.virtual_bets?.rounds || [];
   const gridResults = strategyResults.map((result, index) => ({
     ...result,
-    status: roundAmountCells[index]?.pick_cycle?.manual
+    status: roundAmountCells[index]?.pick_cycle?.manual && !roundAmountCells[index].pick_cycle.hz_only
       ? roundAmountCells[index].pick_summary?.result
       : roundDisplayStatus(roundAmountCells[index], actualBetCells[index], amountViewMode),
   }));
