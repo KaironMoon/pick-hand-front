@@ -14,7 +14,8 @@ function HzFields({ name, value, onChange, disabled }) {
     return <Box component="label" key={title} sx={{
       display: "flex", alignItems: "center", justifyContent: "space-between", gap: 0.5,
       color: recovery ? orange : "#14191f", fontWeight: index == null ? 700 : 500,
-      gridColumn: key === "goal" ? "span 2" : undefined,
+      gridColumn: recovery ? 3 : key === "goal" ? "1 / span 2" : index < 5 ? 1 : 2,
+      gridRow: index == null ? (key === "orange_goal" ? 2 : 1) : 3 + index % 5,
       ...(key === "goal" && { justifyContent: "flex-start", gap: 1.5 }),
     }}>
       {label}
@@ -41,14 +42,11 @@ function HzFields({ name, value, onChange, disabled }) {
     <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.22fr", columnGap: { xs: 0.75, sm: 1.5 },
       rowGap: 1.25, alignItems: "center", fontSize: { xs: 12, sm: 13 }, whiteSpace: "nowrap" }}>
       {field("goal", "목표획득")}
+      <Box sx={{ gridColumn: "1 / span 2", gridRow: 2, fontWeight: 700 }}>배팅설정</Box>
+      {Array.from({ length: 9 }, (_, i) => field("amounts", (i + 1) + "단계", i))}
       {field("loss_limit", "손실합계")}
-      <Box sx={{ gridColumn: "span 2", fontWeight: 700 }}>배팅설정</Box>
       {field("orange_goal", "목표획득")}
-      {Array.from({ length: 5 }, (_, i) => [
-        field("amounts", (i + 1) + "단계", i),
-        i < 4 ? field("amounts", (i + 6) + "단계", i + 5) : <span key="space" />,
-        field("orange_amounts", (i + 1) + "단계", i),
-      ])}
+      {Array.from({ length: 5 }, (_, i) => field("orange_amounts", (i + 1) + "단계", i))}
     </Box>
   </Box>;
 }

@@ -10,49 +10,6 @@ function PickBadge({ value }) {
   }}>{value}</Box>;
 }
 
-function StreakTable({ columns }) {
-  const visible = columns.filter(({ count }) => count > 0);
-  return <Box component="table" aria-label="TN999 연승별 연패와 후속 연승" sx={{
-    borderCollapse: "collapse", flexShrink: 0,
-    fontSize: 12, textAlign: "center", fontVariantNumeric: "tabular-nums",
-    "& th, & td": { border: "1px solid #909090", minWidth: 46, height: 20, p: 0, fontWeight: 500, lineHeight: 1.15 },
-    "& thead th": { height: 28, fontSize: 13 },
-    "& th.streak": { bgcolor: "#00cc00", color: "#005500", fontWeight: 700 },
-    '& th[data-ongoing="true"]': { bgcolor: "#9966ff" },
-    '& td[data-counted="true"]': { color: "#ffed00" },
-    "& td.followup": { color: "#00cc88", fontWeight: 700 },
-    '& td[data-ongoing="true"]': { bgcolor: "#9933ff", color: "#00ff99" },
-  }}>
-    <thead>
-      <tr>
-        <th scope="col" style={{ color: "#ff421c", width: 54, fontWeight: 700 }}>TN999</th>
-        {visible.flatMap(({ wins, ongoing, situation_count }) => [
-          <th key={wins} scope="col" className="streak" data-ongoing={ongoing}>{wins}</th>,
-          ...Array.from({ length: situation_count }, (_, j) =>
-            <th key={`${wins}-${j}`} scope="col">상황</th>),
-        ])}
-      </tr>
-    </thead>
-    <tbody>
-      {Array.from({ length: 10 }, (_, i) => <tr key={i}>
-        {i === 0 && <th scope="row">발생</th>}
-        {i === 1 && <th scope="rowgroup" rowSpan={9}>
-          <span style={{ display: "inline-block", writingMode: "vertical-rl", letterSpacing: "6px" }}>발생후진행된상황</span>
-        </th>}
-        {visible.flatMap(({ wins, losses, followups, situation_count }) => [
-          <td key={wins} data-counted={!!losses[i]}>{i + 1}패({losses[i] || ""})</td>,
-          ...Array.from({ length: situation_count }, (_, j) => {
-            const next = followups[i][j];
-            return <td key={`${wins}-${j}`} className="followup" data-ongoing={next?.ongoing}>
-              {next && `${next.wins}H`}
-            </td>;
-          }),
-        ])}
-      </tr>)}
-    </tbody>
-  </Box>;
-}
-
 function PickDirection({ signal }) {
   return <>
     <Box component="span" sx={{ border: "2px solid #792ba6", color: "#df98ff", borderRadius: "5px", px: 0.75, py: 0.25 }}>
@@ -90,15 +47,18 @@ function Analysis({ analysis }) {
 
 const resultColors = { hit: "#32cd32", miss: "#ffff00" };
 
+const roadWidth = 24;
+
 function Tn999Road({ road }) {
   const [showRounds, setShowRounds] = useState(false);
   const viewport = useRef(null);
+  const lowerColumns = Math.max(roadWidth, road.columns - roadWidth);
   useEffect(() => {
     const node = viewport.current;
     node.scrollLeft = node.scrollWidth - node.clientWidth;
-  }, [road.columns]);
+  }, [lowerColumns]);
 
-  return <Box component="section" aria-label="TN999 빅로드" sx={{ width: 721, maxWidth: "100%", mt: 1 }}>
+  return <Box component="section" aria-label="TN999 빅로드" sx={{ width: 721, maxWidth: "100%", flexShrink: 0 }}>
     <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", mb: 0.75,
       fontSize: 14, fontWeight: 700, color: "#fff", fontVariantNumeric: "tabular-nums" }}>
       <span>발동 : <span style={{ color: "#b266ff" }}>{road.strategy || "—"}</span></span>
@@ -112,35 +72,37 @@ function Tn999Road({ road }) {
         회차 표시
       </Box>
     </Box>
-    <Box ref={viewport} sx={{ overflowX: "auto" }}>
-      <Box sx={{ display: "grid", width: "max-content", gridTemplateColumns: `repeat(${road.columns}, 30px)`,
-        gridTemplateRows: "repeat(6, 25px)", placeItems: "center", borderRight: "1px solid #999",
-        borderBottom: "1px solid #999", backgroundSize: "30px 25px",
-        backgroundImage: "linear-gradient(#999 1px, transparent 1px), linear-gradient(90deg, #999 1px, transparent 1px)" }}>
-        {road.marks.map(({ row, col, round, side, strategy, result }) => {
-          const label = showRounds ? round : strategy;
-          const title = [`${round}회`, side, strategy, result && (result === "hit" ? "적중" : "미적중")].filter(Boolean).join(" · ");
-          return <Box key={round} role="img" aria-label={title} title={title} sx={{
-            gridRow: row + 1, gridColumn: col + 1, width: 21, height: 21, borderRadius: "50%",
-            display: "grid", placeItems: "center", bgcolor: resultColors[result] || badgeColors[side],
-            color: result ? "#080808" : "#fff", fontSize: String(label ?? "").length > 2 ? 9 : 12,
-            fontWeight: 800, lineHeight: 1,
-          }}>{label}</Box>;
-        })}
-      </Box>
-    </Box>
+    {[roadWidth, lowerColumns].map((columns, index) => {
+      const offset = index * roadWidth;
+      return <Box key={offset} ref={offset ? viewport : null} sx={{ overflowX: "auto", mt: offset ? 0.75 : 0 }}>
+        <Box sx={{ display: "grid", width: "max-content", gridTemplateColumns: `repeat(${columns}, 30px)`,
+          gridTemplateRows: "repeat(6, 25px)", placeItems: "center", borderRight: "1px solid #999",
+          borderBottom: "1px solid #999", backgroundSize: "30px 25px",
+          backgroundImage: "linear-gradient(#999 1px, transparent 1px), linear-gradient(90deg, #999 1px, transparent 1px)" }}>
+          {road.marks.filter(mark => mark.col >= offset && mark.col < offset + columns).map(({ row, col, round, side, strategy, result }) => {
+            const label = showRounds ? round : strategy;
+            const title = [`${round}회`, side, strategy, result && (result === "hit" ? "적중" : "미적중")].filter(Boolean).join(" · ");
+            return <Box key={round} role="img" aria-label={title} title={title} sx={{
+              gridRow: row + 1, gridColumn: col - offset + 1, width: 21, height: 21, borderRadius: "50%",
+              display: "grid", placeItems: "center", bgcolor: resultColors[result] || badgeColors[side],
+              color: result ? "#080808" : "#fff", fontSize: String(label ?? "").length > 2 ? 9 : 12,
+              fontWeight: 800, lineHeight: 1,
+            }}>{label}</Box>;
+          })}
+        </Box>
+      </Box>;
+    })}
   </Box>;
 }
 
-export default function GhTn999Preview({ columns, analysis, road }) {
+export default function GhTn999Preview({ analysis, road }) {
   return <Box component="section" aria-label="TN999" sx={{
     overflowX: "auto", p: 1.25,
     border: "1px solid #929292", bgcolor: "#000", color: "#eee", whiteSpace: "nowrap",
   }}>
     <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2 }}>
-      {columns && <StreakTable columns={columns} />}
+      {road && <Tn999Road road={road} />}
       {analysis && <Analysis analysis={analysis} />}
     </Box>
-    {road && <Tn999Road road={road} />}
   </Box>;
 }

@@ -24,6 +24,7 @@ const badgeStyle = {
 
 function useComparison(board, shoe, gameId) {
   const storageKey = `gh-pattern-pick:${gameId}:${board}`;
+  const [z, setZ] = useState(false);
   const [showPick, setShowPick] = useState(true);
   const [enabled, setEnabled] = useState(true);
   const [result, setResult] = useState(null);
@@ -35,14 +36,14 @@ function useComparison(board, shoe, gameId) {
       try {
         if (!document.hidden) {
           const snapshot = sessionStorage.getItem(storageKey);
-          const { data } = await apiCaller.get(GH_GAMES_API.PATTERN_COMPARE, { board, shoe, snapshot });
+          const { data } = await apiCaller.get(GH_GAMES_API.PATTERN_COMPARE, { board, shoe, snapshot, z });
           if (active) {
             sessionStorage.setItem(storageKey, data.snapshot);
-            setResult({ ...data, shoe, storageKey });
+            setResult({ ...data, shoe, z, storageKey });
           }
         }
       } catch {
-        if (active) setResult({ shoe, storageKey, failed: true });
+        if (active) setResult({ shoe, z, storageKey, failed: true });
       }
       if (active) timer = setTimeout(refresh, 10000);
     }
@@ -51,12 +52,14 @@ function useComparison(board, shoe, gameId) {
       active = false;
       clearTimeout(timer);
     };
-  }, [board, enabled, showPick, shoe, storageKey, gameId]);
-  const current = result && result.shoe === shoe && result.storageKey === storageKey ? result : null;
+  }, [board, enabled, showPick, shoe, z, storageKey, gameId]);
+  const current = result && result.shoe === shoe && result.z === z && result.storageKey === storageKey ? result : null;
   return {
     enabled,
     toggle: () => setEnabled(value => !value),
     showPick,
+    z,
+    toggleZ: () => setZ(value => !value),
     togglePick: () => setShowPick(value => !value),
     picks: showPick ? current : null,
     current: enabled && (current || {}),
@@ -85,6 +88,12 @@ function ChartHeading({ title, showRounds, onToggle, comparison, compact }) {
       sx={{ ...badgeStyle, cursor: "pointer", color: "#fff", border: "1px solid #74859a",
         bgcolor: comparison.showPick ? "#1565c0" : "#20262e" }}>
       발동픽
+    </Box>
+    <Box component="button" type="button" aria-pressed={comparison.z} onClick={comparison.toggleZ}
+      title="발동픽 반전"
+      sx={{ ...badgeStyle, minWidth: 24, cursor: "pointer", color: "#fff", border: "1px solid #74859a",
+        bgcolor: comparison.z ? "#1565c0" : "#20262e" }}>
+      Z
     </Box>
   </Box>;
 }
@@ -226,7 +235,7 @@ export default function GhShoeBoards({ boards, gameId }) {
         <TenAxisTable cells={boards.ten_axis_cells} />
       </Box>
     </Box>
-    <GhTn999Preview columns={boards.tn999_streaks} analysis={boards.tn999_analysis} road={boards.tn999_road} />
+    <GhTn999Preview analysis={boards.tn999_analysis} road={boards.tn999_road} />
     <GhPatternStats />
   </Box>;
 }
