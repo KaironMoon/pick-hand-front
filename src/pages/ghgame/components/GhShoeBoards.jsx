@@ -134,7 +134,8 @@ function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds,
         const predicted = preview?.position === position;
         const round = predicted ? preview.round : rounds?.[position];
         const direction = predicted ? preview.side : side;
-        const color = (predicted ? pickColors : colors)[direction];
+        const usePickColor = predicted || picks?.z_rounds?.includes(round);
+        const color = (usePickColor ? pickColors : colors)[direction];
         const status = picks?.statuses?.[round];
         const caption = predicted ? "발동픽" : status === "hit" ? "적중" : status === "miss" ? "미적중" : "";
         const matched = matchedRounds?.has(round);
@@ -144,7 +145,7 @@ function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds,
             boxShadow: predicted ? "inset 0 0 0 1px #fff" : undefined, display: "grid", placeItems: "center" }}>
           {color && (showRounds
             ? <Box sx={{ width: diameter, height: diameter, borderRadius: "50%", bgcolor: color,
-                color: predicted ? "#111" : "#fff", fontSize: 10, fontWeight: 700, lineHeight: `${diameter}px`, textAlign: "center" }}>
+                color: usePickColor ? "#111" : "#fff", fontSize: 10, fontWeight: 700, lineHeight: `${diameter}px`, textAlign: "center" }}>
                 {round}
               </Box>
             : <Box sx={{ width: 17, height: 4, bgcolor: color, transform: "rotate(-40deg)" }} />)}
