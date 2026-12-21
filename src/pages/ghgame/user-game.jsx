@@ -153,8 +153,8 @@ function GoalStatusBar({ roundState, autoStatus, gameSlots, gameId, onSlotSelect
           fontFamily: "inherit", color: "#fff", border: "1px solid #aaa", whiteSpace: "nowrap" },
         "& > button:disabled": { bgcolor: "#000", cursor: "default", opacity: 1, WebkitTextFillColor: "#fff" },
       }}>
-        {["10", "6A", "6G", "10-2", "10G", "16", "112", "DGT", "1HZ·23HZ", "TN9"].map(label =>
-          label === "1HZ·23HZ"
+        {["10", "6A", "6G", "10-2", "10G", "16", "112", "DGT", "HZ", "TN9"].map(label =>
+          label === "HZ"
             ? <GhHzSettings key={label} blocked={slotSelectionBlocked || autoStatus.running || gameSlots.some(slot => slot.auto_running)} />
             : <button key={label} type="button" disabled title={label + " 준비 중"}>{label}</button>
         )}
@@ -725,8 +725,12 @@ function GhRoundAmountTable({
                 }),
               }}>{idx + 1}</Box>
               <Box sx={{ color: "#fff", fontSize: showMartinAmount ? 9 : 11, fontWeight: "bold", textAlign: "right", pr: 0.4, whiteSpace: "nowrap" }}>
-                {hz && shownAmount > 0 && <span style={{ display: "block", fontSize: 9,
-                  color: hz.orange ? "#ffb74d" : "#cce5ff" }}>{hz.strategy} · {hz.step}단계</span>}
+                {hz && shownAmount > 0 && <span style={{ display: "block", fontSize: 9 }}>
+                  {(hz.bets || [hz]).map((bet, index) =>
+                    <span key={bet.strategy} style={{ color: bet.orange ? "#ffb74d" : "#cce5ff" }}>
+                      {index > 0 && "+"}{bet.strategy === "1HZ 23HZ" ? "통합" : bet.strategy}·{bet.step}
+                    </span>)}
+                </span>}
                 {fmt(shownAmount)}
                 {showMartinAmount && <span style={{
                   color: z2Wager && isVirtualZ2 ? "#ffcdd2" : hasMartinZBet(strategyCells[idx]) ? "#ef5350" : "inherit",

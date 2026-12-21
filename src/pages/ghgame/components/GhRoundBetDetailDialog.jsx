@@ -43,8 +43,10 @@ export default function GhRoundBetDetailDialog({ open, onClose, round, summary, 
     <DialogContent dividers>
       {wager?.pick_cycle?.hz_only && <Typography fontWeight={700} sx={{ mb: 2 }}>
         {wager.hz && wager.amount > 0
-          ? `${wager.hz.strategy} · ${wager.hz.orange ? "주황색" : "기본"} ${wager.hz.step}단계 · ${wager.side} ${wager.amount}P ${({ hit: "적중", miss: "미적중" })[wager.status] || ""}`
-          : "1HZ·23HZ 대기"}
+          ? (wager.hz.bets || [wager.hz]).map(bet => <span key={bet.strategy} style={{ display: "block" }}>
+            {bet.strategy} · {bet.orange ? "주황색" : "기본"} {bet.step}단계 · {wager.side} {bet.amount ?? wager.amount}P {({ hit: "적중", miss: "미적중" })[wager.status]}
+          </span>)
+          : "HZ 대기"}
       </Typography>}
       <Box component="section" sx={sectionStyle}>
         {s ? <>
