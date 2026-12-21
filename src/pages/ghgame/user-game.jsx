@@ -695,6 +695,7 @@ function GhRoundAmountTable({
         {Array.from({ length: cellCount }, (_, idx) => {
           const held = isHeld(cells[idx]);
           const virtualBet = virtualOnlyWager(virtualBets?.rounds?.[idx], strategyCells[idx], actualCells[idx], amountMode);
+          const roundMarker = strategyCells[idx]?.hz_wait_result ?? virtualBet;
           const isVirtualZ2 = !hasRoundWager(strategyCells[idx], actualCells[idx], amountMode);
           const z2Wager = amountMode !== "actual"
             ? (isVirtualZ2 ? virtualBets?.rounds?.[idx]?.martin_z2_wager : strategyCells[idx]?.martin_z2_wager)
@@ -717,11 +718,11 @@ function GhRoundAmountTable({
               title={held ? `${idx + 1}회차 / 배팅 보류` : `${idx + 1}회차 / ${amountMode === "actual" ? "실제" : "계산"} ${fmt(cells[idx]?.amount)}P${amountMode !== "actual" ? ` / 마틴 상계 ${fmt(martinAmount)}P` : ""} / PnL ${fmt(cells[idx]?.globalhit_pnl)} / Z ${fmt(cells[idx]?.martin_z_pnl)} / B ${fmt(cells[idx]?.martin_b_pnl)}${MARTIN_KPKP_ITEMS.map(([key, label]) => ` / ${label} ${fmt(cells[idx]?.[`${key}_pnl`])}`).join("")}`}>
               <Box sx={{
                 color: roundColor(idx), fontSize: 10, fontWeight: "bold", textAlign: "center",
-                ...(virtualBet && {
+                ...(roundMarker && {
                   width: 18, height: 18, justifySelf: "center", borderRadius: "50%",
                   display: "grid", placeItems: "center", border: "1px solid #77818c",
-                  color: virtualBet.side === "P" ? "#90caf9" : "#ffaaaa",
-                  backgroundColor: BET_BOARD_WAGER_BG[virtualBet.status] || "transparent",
+                  color: roundMarker.side === "P" ? "#90caf9" : "#ffaaaa",
+                  backgroundColor: BET_BOARD_WAGER_BG[roundMarker.status] || "transparent",
                 }),
               }}>{idx + 1}</Box>
               <Box sx={{ color: "#fff", fontSize: showMartinAmount ? 9 : 11, fontWeight: "bold", textAlign: "right", pr: 0.4, whiteSpace: "nowrap" }}>
@@ -2580,9 +2581,9 @@ export default function GhUserGamePage() {
       {grid.map((row, rowIndex) =>
         row.map((cell, colIndex) => {
           const showLine = rowIndex === lineKeepRows;
-          const virtualBet = cell && virtualOnlyWager(
+          const roundMarker = cell && (roundAmountCells[cell.idx]?.hz_wait_result ?? virtualOnlyWager(
             virtualBetRounds[cell.idx], roundAmountCells[cell.idx], actualBetCells[cell.idx], amountViewMode,
-          );
+          ));
           const isLscMatch = cell && Array.isArray(lscMatches) && lscMatches.some(
             (m) => cell.idx >= m.start && cell.idx < m.end
           );
@@ -2617,7 +2618,7 @@ export default function GhUserGamePage() {
                   borderRight: `${triSize}px solid transparent`,
                 }} />
               )}
-              {cell && <GhCircle type={cell.type} filled={true} size={isMobile ? 12 : 22} label={cell.idx + 1} ringColor={CELL_BG[virtualBet?.status]} />}
+              {cell && <GhCircle type={cell.type} filled={true} size={isMobile ? 12 : 22} label={cell.idx + 1} ringColor={CELL_BG[roundMarker?.status]} />}
             </Box>
           );
         })
