@@ -24,7 +24,7 @@ const badgeStyle = {
 
 function useComparison(board, shoe, gameId) {
   const storageKey = `gh-pattern-pick:${gameId}:${board}`;
-  const [z, setZ] = useState(false);
+  const [zRows, setZRows] = useState([]);
   const [showPick, setShowPick] = useState(true);
   const [enabled, setEnabled] = useState(true);
   const [result, setResult] = useState(null);
@@ -36,14 +36,14 @@ function useComparison(board, shoe, gameId) {
       try {
         if (!document.hidden) {
           const snapshot = sessionStorage.getItem(storageKey);
-          const { data } = await apiCaller.get(GH_GAMES_API.PATTERN_COMPARE, { board, shoe, snapshot, z });
+          const { data } = await apiCaller.get(GH_GAMES_API.PATTERN_COMPARE, { board, shoe, snapshot, z_rows: zRows.join(",") });
           if (active) {
             sessionStorage.setItem(storageKey, data.snapshot);
-            setResult({ ...data, shoe, z, storageKey });
+            setResult({ ...data, shoe, zRows, storageKey });
           }
         }
       } catch {
-        if (active) setResult({ shoe, z, storageKey, failed: true });
+        if (active) setResult({ shoe, zRows, storageKey, failed: true });
       }
       if (active) timer = setTimeout(refresh, 10000);
     }
@@ -52,14 +52,15 @@ function useComparison(board, shoe, gameId) {
       active = false;
       clearTimeout(timer);
     };
-  }, [board, enabled, showPick, shoe, z, storageKey, gameId]);
-  const current = result && result.shoe === shoe && result.z === z && result.storageKey === storageKey ? result : null;
+  }, [board, enabled, showPick, shoe, zRows, storageKey, gameId]);
+  const current = result && result.shoe === shoe && result.zRows === zRows && result.storageKey === storageKey ? result : null;
   return {
     enabled,
     toggle: () => setEnabled(value => !value),
     showPick,
-    z,
-    toggleZ: () => setZ(value => !value),
+    zRows,
+    toggleZ: number => setZRows(rows => rows.includes(number)
+      ? rows.filter(row => row !== number) : [...rows, number]),
     togglePick: () => setShowPick(value => !value),
     picks: showPick ? current : null,
     current: enabled && (current || {}),
@@ -89,12 +90,6 @@ function ChartHeading({ title, showRounds, onToggle, comparison, compact }) {
         bgcolor: comparison.showPick ? "#1565c0" : "#20262e" }}>
       발동픽
     </Box>
-    <Box component="button" type="button" aria-pressed={comparison.z} onClick={comparison.toggleZ}
-      title="발동픽 반전"
-      sx={{ ...badgeStyle, minWidth: 24, cursor: "pointer", color: "#fff", border: "1px solid #74859a",
-        bgcolor: comparison.z ? "#1565c0" : "#20262e" }}>
-      Z
-    </Box>
   </Box>;
 }
 
@@ -115,14 +110,23 @@ function ComparisonCounts({ comparison, number, ten }) {
   </>;
 }
 
-function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds, comparison, picks, ten = false }) {
+function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds, controls, ten = false }) {
+  const { current: comparison, picks, zRows, toggleZ } = controls;
+  const reversed = zRows.includes(number);
+  const label = `${ten ? 10 : 6}매 ${number}번 발동픽 반전`;
   const preview = picks?.preview?.row === number ? picks.preview : null;
   return <Box>
     <Box sx={{ display: "flex", alignItems: "center", height: 20, mb: 0.5, gap: ten ? "3px" : "4px",
       fontSize: 11, fontWeight: 700, whiteSpace: "nowrap", color: "#edf1f5", fontVariantNumeric: "tabular-nums" }}>
-      <Box sx={{ ...badgeStyle, height: 20, minWidth: ten ? 30 : 36, px: 0.5,
+      <Box sx={{ ...badgeStyle, height: 20, minWidth: ten ? 19 : 30, px: ten ? 0 : 0.5,
         bgcolor: active ? "#d32f2f" : "#282e36", color: active ? "#fff" : "#d5dce4" }}>
-        {number}번
+        {number}{!ten && "번"}
+      </Box>
+      <Box component="button" type="button" aria-label={label} title={label}
+        aria-pressed={reversed} onClick={() => toggleZ(number)}
+        sx={{ ...badgeStyle, height: 20, width: 20, px: 0, fontSize: 11, cursor: "pointer",
+          color: "#fff", border: "1px solid #74859a", bgcolor: reversed ? "#1565c0" : "#20262e" }}>
+        Z
       </Box>
       {comparison && <ComparisonCounts comparison={comparison} number={number} ten={ten} />}
     </Box>
@@ -213,7 +217,7 @@ export default function GhShoeBoards({ boards, gameId }) {
         onToggle={() => setShowSixRounds((shown) => !shown)} />
       <Box sx={{ display: "flex", gap: 1 }}>
         {boards.patterns.map((rows, index) => <PatternBoard key={index} rows={rows}
-          comparison={six.current} picks={six.picks} showRounds={showSixRounds} matchedRounds={matchedRounds}
+          controls={six} showRounds={showSixRounds} matchedRounds={matchedRounds}
           rounds={boards.pattern_rounds?.[index]} number={index + 1} active={boards.active_pattern === index + 1} />)}
       </Box>
     </Box>
@@ -230,7 +234,7 @@ export default function GhShoeBoards({ boards, gameId }) {
           <Box aria-hidden="true" sx={{ gridColumn: "1 / -1", gridRow: 2,
             border: "1px solid #55606b" }} />
           {boards.ten_patterns?.map((rows, index) => <PatternBoard key={index} ten rows={rows}
-            active={boards.ten_active_pattern === index + 1} comparison={ten.current} picks={ten.picks} showRounds={showTenRounds} matchedRounds={tenMatchedRounds}
+            active={boards.ten_active_pattern === index + 1} controls={ten} showRounds={showTenRounds} matchedRounds={tenMatchedRounds}
             rounds={boards.ten_pattern_rounds[index]} number={index + 1} />)}
         </Box>
         <TenAxisTable cells={boards.ten_axis_cells} />
