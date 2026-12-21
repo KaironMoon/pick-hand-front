@@ -62,12 +62,14 @@ function useComparison(board, shoe, gameId) {
     toggleZ: number => setZRows(rows => rows.includes(number)
       ? rows.filter(row => row !== number) : [...rows, number]),
     togglePick: () => setShowPick(value => !value),
+    summary: current?.summary,
     picks: showPick ? current : null,
     current: enabled && (current || {}),
   };
 }
 
 function ChartHeading({ title, showRounds, onToggle, comparison, compact }) {
+  const { summary } = comparison;
   const pick = comparison.picks?.preview?.side;
   const pickTitle = !comparison.showPick ? "표시 꺼짐" : comparison.picks?.failed ? "조회 실패"
     : !comparison.picks ? "조회 중" : pick || "대기";
@@ -90,6 +92,13 @@ function ChartHeading({ title, showRounds, onToggle, comparison, compact }) {
         bgcolor: comparison.showPick ? "#1565c0" : "#20262e" }}>
       발동픽
     </Box>
+    {summary && <Box component="span" title="전체 픽수/승수-패수 (승률)"
+      aria-label={`${title} 합계 ${summary.total}픽 ${summary.wins}승 ${summary.losses}패 승률 ${summary.win_rate}%`}
+      sx={{ ...badgeStyle, ml: 0.5, color: "#fff", fontVariantNumeric: "tabular-nums",
+        boxSizing: "border-box",
+        "&&": { px: 1, fontSize: 13 } }}>
+      전체 : {summary.total}/{summary.wins}-{summary.losses} ({summary.win_rate}%)
+    </Box>}
   </Box>;
 }
 
@@ -222,17 +231,14 @@ export default function GhShoeBoards({ boards, gameId }) {
       </Box>
     </Box>
     <Box component="section" aria-label="10매차트" sx={sectionStyle}>
+      <ChartHeading title="10매차트" comparison={ten} compact showRounds={showTenRounds}
+        onToggle={() => setShowTenRounds((shown) => !shown)} />
       <Box sx={{ display: "flex", gap: 1, width: "max-content" }}>
-        <Box sx={{ mr: 1 }}>
-          <ChartHeading title="10매차트" comparison={ten} compact showRounds={showTenRounds}
-            onToggle={() => setShowTenRounds((shown) => !shown)} />
-          <TenRoundTable boards={boards} />
-        </Box>
+        <TenRoundTable boards={boards} />
         <Box aria-label="십매표 행별 패턴판" sx={{ display: "grid", width: 649,
           gridTemplateColumns: "repeat(5, max-content)", justifyContent: "space-between",
-          gridTemplateRows: "auto 1fr auto", rowGap: 1, pt: 1 }}>
-          <Box aria-hidden="true" sx={{ gridColumn: "1 / -1", gridRow: 2,
-            border: "1px solid #55606b" }} />
+          gridTemplateRows: "auto 1fr auto", rowGap: 1 }}>
+          <Box aria-hidden="true" sx={{ gridColumn: "1 / -1", gridRow: 2, border: "1px solid #55606b" }} />
           {boards.ten_patterns?.map((rows, index) => <PatternBoard key={index} ten rows={rows}
             active={boards.ten_active_pattern === index + 1} controls={ten} showRounds={showTenRounds} matchedRounds={tenMatchedRounds}
             rounds={boards.ten_pattern_rounds[index]} number={index + 1} />)}
@@ -240,7 +246,7 @@ export default function GhShoeBoards({ boards, gameId }) {
         <TenAxisTable cells={boards.ten_axis_cells} />
       </Box>
     </Box>
-    <GhTn999Preview analysis={boards.tn999_analysis} road={boards.tn999_road} />
+    <GhTn999Preview road={boards.tn999_road} />
     <GhPatternStats />
   </Box>;
 }
