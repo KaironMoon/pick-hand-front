@@ -11,6 +11,7 @@ import AutoStartDialog from "../t9game/components/AutoStartDialog";
 import { GhCircle, CELL_BG } from "./components/GhCircle";
 import GhShuffleShoeDialog from "./components/GhShuffleShoeDialog";
 import GhHzSettings from "./components/GhHzSettings";
+import GhGroupSettings from "./components/GhGroupSettings";
 import GhShoeBoards from "./components/GhShoeBoards";
 import { GhCurrentBetConditions } from "./components/GhFrontBetOptions";
 import GhResultInputRow from "./components/GhResultInputRow";
@@ -96,6 +97,7 @@ const GH_CONTROL_WIDTH = 372;
 const GH_TIE_COLOR = "#00894d";
 
 function GoalStatusBar({ roundState, autoStatus, gameSlots, gameId, onSlotSelect, slotSelectionBlocked }) {
+  const settingsBlocked = slotSelectionBlocked || autoStatus.running || gameSlots.some(slot => slot.auto_running);
   const items = buildGoalStatusItems(
     roundState?.strategy_goals,
     roundState?.overall_stop,
@@ -153,10 +155,12 @@ function GoalStatusBar({ roundState, autoStatus, gameSlots, gameId, onSlotSelect
           fontFamily: "inherit", color: "#fff", border: "1px solid #aaa", whiteSpace: "nowrap" },
         "& > button:disabled": { bgcolor: "#000", cursor: "default", opacity: 1, WebkitTextFillColor: "#fff" },
       }}>
-        {["10", "6A", "6G", "10-2", "10G", "16", "112", "DGT", "HZ", "TN9"].map(label =>
-          label === "HZ"
-            ? <GhHzSettings key={label} blocked={slotSelectionBlocked || autoStatus.running || gameSlots.some(slot => slot.auto_running)} />
-            : <button key={label} type="button" disabled title={label + " 준비 중"}>{label}</button>
+        {["10A/10G", "6A/6G", "10-2", "16", "112", "DGT", "HZ", "TN9"].map(label =>
+          ["6A/6G", "10A/10G"].includes(label)
+            ? <GhGroupSettings key={label} label={label} blocked={settingsBlocked} />
+            : label === "HZ"
+              ? <GhHzSettings key={label} blocked={settingsBlocked} />
+              : <button key={label} type="button" disabled title={label + " 준비 중"}>{label}</button>
         )}
       </Box>
       {items.map((item) => {

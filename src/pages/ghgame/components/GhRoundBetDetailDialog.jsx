@@ -38,17 +38,26 @@ export default function GhRoundBetDetailDialog({ open, onClose, round, summary, 
     return stage && `${stage.count}회(${stage.percent}%)`;
   });
   const block = s?.block;
+  const base = wager?.group_base ?? wager;
   return <Dialog open={open} onClose={onClose} fullWidth maxWidth="md" aria-labelledby="gh-round-bet-detail-title">
     <DialogTitle id="gh-round-bet-detail-title">{round}회차 배팅 상세</DialogTitle>
     <DialogContent dividers>
+      {wager?.group_bets?.length > 0 && <Box sx={{ mb: 2 }}>
+        {wager.group_bets.map(bet => <Typography key={bet.strategy}>
+          {bet.strategy} · {bet.row}번{bet.reversed === false ? " (정방향)" : bet.reversed && " (Z)"} · {bet.side} {bet.amount}P
+        </Typography>)}
+        {base.amount > 0 && <Typography>기존 배팅 · {base.side} {base.amount}P</Typography>}
+        <Typography fontWeight={700}>최종 계산 · {wager.amount > 0 && !wager.bet_unavailable_reason
+          ? `${wager.side} ${wager.amount}P` : "배팅 없음"}</Typography>
+      </Box>}
       {wager?.pick_cycle?.hz_only && <Typography fontWeight={700} sx={{ mb: 2 }}>
         {wager.hz && wager.amount > 0
           ? (wager.hz.bets || [wager.hz]).map(bet => <span key={bet.strategy} style={{ display: "block" }}>
-            {bet.strategy} · {bet.orange ? "주황색" : "기본"} {bet.step}단계 · {wager.side} {bet.amount ?? wager.amount}P {({ hit: "적중", miss: "미적중" })[wager.status]}
+            {bet.strategy} · {bet.orange ? "주황색" : "기본"} {bet.step}단계 · {base.side} {bet.amount ?? base.amount}P {!wager.group_base && ({ hit: "적중", miss: "미적중" })[wager.status]}
           </span>)
           : "HZ 대기"}
       </Typography>}
-      <Box component="section" sx={sectionStyle}>
+      {(s || !wager?.group_bets?.length) && <Box component="section" sx={sectionStyle}>
         {s ? <>
           <Typography variant="h6">{wager?.pick_cycle?.hz_only ? "TN999 기준 픽" : "픽사용"}</Typography>
           <Typography fontWeight={600}>
@@ -67,7 +76,7 @@ export default function GhRoundBetDetailDialog({ open, onClose, round, summary, 
         <SummaryTable title="구간 성적" rowHeight={36} headers={["구간별", "발동횟수", "성공", "실패"]}
           values={[block && mode, ...["started", "success", "failed"].map(key =>
             block?.[key] != null ? `${block[key]}회` : null)]} />
-      </Box>
+      </Box>}
       {s && <>
         <Divider />
         <Box component="section" sx={sectionStyle}>

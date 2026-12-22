@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Box } from "@mui/material";
+import tn999Title from "@/assets/tn999-title.png";
 
 const badgeColors = { P: "#06f", B: "#ed300a", N: "#595959" };
 
@@ -26,11 +27,10 @@ function Tn999Road({ road }) {
   return <Box component="section" aria-label="TN999 빅로드" sx={{ width: 721, maxWidth: "100%", flexShrink: 0 }}>
     <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", mb: 0.75,
       fontSize: 14, fontWeight: 700, color: "#fff", fontVariantNumeric: "tabular-nums" }}>
+      <img src={tn999Title} alt="TN999" width="133" style={{ height: "auto" }} />
       <span>발동 : <span style={{ color: "#b266ff" }}>{road.strategy || "—"}</span></span>
-      <span>픽 : <PickBadge value={road.pick || "N"} /></span>
-      <span>전적 : {road.total}/{road.hits}-{road.misses}</span>
-      <span>승률 : {road.win_rate}%</span>
-      <span>현재 : {road.streak || "없음"}</span>
+      <span style={{ color: "#00b765" }}>초록점 픽 <PickBadge value={road.pick || "N"} /></span>
+      <span style={{ color: "#ffcf00" }}>황점 픽 <PickBadge value={road.yellow_pick || "N"} /></span>
       <Box component="button" type="button" aria-pressed={showRounds} onClick={() => setShowRounds(value => !value)}
         sx={{ ml: "auto", border: "1px solid #74859a", borderRadius: 1, px: 1, height: 26,
           cursor: "pointer", bgcolor: showRounds ? "#1565c0" : "#20262e", color: "#fff", fontWeight: 700 }}>
@@ -60,22 +60,49 @@ function Tn999Road({ road }) {
   </Box>;
 }
 
+const strategyButtons = [
+  { label: "D2H", color: "#008bcc", border: "#fff" },
+  { label: "G2H", color: "#ff421c", border: "#ffa338" },
+  { label: "DG-W", color: "#aaa", border: "#d52b00" },
+];
+
+function Tn999Stats({ road }) {
+  return <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75, minHeight: 187,
+    color: "#fff", fontSize: 14, fontWeight: 700, lineHeight: "25px", fontVariantNumeric: "tabular-nums" }}>
+    <span>현재 : {road.streak || "없음"}</span>
+    <Box sx={{ display: "flex", gap: 2 }}>
+      <span>전적 : {road.total}/{road.hits}-{road.misses}</span>
+      <span>승률 : {road.win_rate}%</span>
+    </Box>
+    {road.win_runs?.length > 0 && <Box component="section" aria-label="TN999 연승 횟수"
+      sx={{ display: "grid", gridTemplateColumns: "repeat(3, max-content)", columnGap: 2,
+        rowGap: 1, fontSize: 15, fontWeight: 400 }}>
+      {road.win_runs.map(({ wins, count }) => (
+        <span key={wins} aria-label={`${wins}연승 ${count}회`}>
+          {wins}H(<strong style={{ color: "#ff421c" }}>{count}</strong>)
+        </span>
+      ))}
+    </Box>}
+    <Box sx={{ display: "flex", gap: 0.75, mt: "auto" }}>
+      {strategyButtons.map(({ label, color, border }) => (
+        <Box key={label} component="button" type="button" disabled title={label + " 준비 중"}
+          sx={{ bgcolor: "#000", color, border: "1px solid", borderColor: border, borderRadius: 0,
+            width: 48, height: 22, p: 0, fontSize: 14, fontWeight: 700, WebkitTextFillColor: color }}>
+          {label}
+        </Box>
+      ))}
+    </Box>
+  </Box>;
+}
+
 export default function GhTn999Preview({ road }) {
   return <Box component="section" aria-label="TN999" sx={{
-    overflowX: "auto", p: 1.25,
+    display: "flex", alignItems: "flex-start", flexWrap: "wrap", gap: 2, overflowX: "auto", p: 1.25,
     border: "1px solid #929292", bgcolor: "#000", color: "#eee", whiteSpace: "nowrap",
   }}>
-    <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2 }}>
-      {road && <Tn999Road road={road} />}
-      {road?.win_runs?.length > 0 && <Box component="section" aria-label="TN999 연승 횟수"
-        sx={{ display: "grid", gridTemplateColumns: "repeat(3, max-content)", columnGap: 2,
-          rowGap: 1, mt: "32px", fontSize: 15, lineHeight: "25px", color: "#fff", fontVariantNumeric: "tabular-nums" }}>
-        {road.win_runs.map(({ wins, count }) => (
-          <span key={wins} aria-label={`${wins}연승 ${count}회`}>
-            {wins}H(<strong style={{ color: "#ff421c" }}>{count}</strong>)
-          </span>
-        ))}
-      </Box>}
-    </Box>
+    {road && <>
+      <Tn999Road road={road} />
+      <Tn999Stats road={road} />
+    </>}
   </Box>;
 }
