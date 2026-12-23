@@ -13,10 +13,17 @@ function PickBadge({ value }) {
 
 const resultColors = { hit: "#32cd32", miss: "#ffff00" };
 
+const patternColors = { ball: "#484848", shape: "#318697" };
+const patternNames = { ball: "알패턴", shape: "그림패턴" };
 const roadWidth = 24;
 
 function Tn999Road({ road }) {
   const [showRounds, setShowRounds] = useState(false);
+  const [minimum, setMinimum] = useState(null);
+  const pattern = minimum ? road.patterns?.[minimum] : null;
+  const highlighted = new Set(pattern?.rounds);
+  const decal = new Set(road.patterns?.decal);
+  const shadow = new Set(road.patterns?.shadow);
   const viewport = useRef(null);
   const lowerColumns = Math.max(roadWidth, road.columns - roadWidth);
   useEffect(() => {
@@ -25,14 +32,25 @@ function Tn999Road({ road }) {
   }, [lowerColumns]);
 
   return <Box component="section" aria-label="TN999 빅로드" sx={{ width: 721, maxWidth: "100%", flexShrink: 0 }}>
-    <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", mb: 0.75,
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 0.75,
       fontSize: 14, fontWeight: 700, color: "#fff", fontVariantNumeric: "tabular-nums" }}>
       <img src={tn999Title} alt="TN999" width="133" style={{ height: "auto" }} />
       <span>발동 : <span style={{ color: "#b266ff" }}>{road.strategy || "—"}</span></span>
       <span style={{ color: "#00b765" }}>초록점 픽 <PickBadge value={road.pick || "N"} /></span>
       <span style={{ color: "#ffcf00" }}>황점 픽 <PickBadge value={road.yellow_pick || "N"} /></span>
+      <Box role="group" aria-label="TN 빅로드 패턴" sx={{ display: "flex", gap: 1, ml: "auto" }}>
+        {[3, 4].map(size => (
+          <Box component="label" key={size} sx={{ display: "flex", alignItems: "center", gap: 0.25,
+            fontSize: 13, cursor: "pointer", minHeight: 26 }}>
+            <input type="checkbox" checked={minimum === size}
+              onChange={event => setMinimum(event.target.checked ? size : null)}
+              style={{ margin: 0, cursor: "pointer", accentColor: "#1565c0", colorScheme: "dark" }} />
+            {size}볼패턴
+          </Box>
+        ))}
+      </Box>
       <Box component="button" type="button" aria-pressed={showRounds} onClick={() => setShowRounds(value => !value)}
-        sx={{ ml: "auto", border: "1px solid #74859a", borderRadius: 1, px: 1, height: 26,
+        sx={{ border: "1px solid #74859a", borderRadius: 1, px: 1, height: 26,
           cursor: "pointer", bgcolor: showRounds ? "#1565c0" : "#20262e", color: "#fff", fontWeight: 700 }}>
         회차 표시
       </Box>
@@ -46,13 +64,26 @@ function Tn999Road({ road }) {
           backgroundImage: "linear-gradient(#999 1px, transparent 1px), linear-gradient(90deg, #999 1px, transparent 1px)" }}>
           {road.marks.filter(mark => mark.col >= offset && mark.col < offset + columns).map(({ row, col, round, side, strategy, result }) => {
             const label = showRounds ? round : strategy;
-            const title = [`${round}회`, side, strategy, result && (result === "hit" ? "적중" : "미적중")].filter(Boolean).join(" · ");
+            const kind = highlighted.has(round) ? pattern.kind : null;
+            const isDecal = decal.has(round);
+            const isShadow = shadow.has(round);
+            const title = [`${round}회`, side, strategy, result && (result === "hit" ? "적중" : "미적중"),
+              isDecal && "데칼 축", isShadow && "그림자 축", patternNames[kind]].filter(Boolean).join(" · ");
             return <Box key={round} role="img" aria-label={title} title={title} sx={{
-              gridRow: row + 1, gridColumn: col - offset + 1, width: 21, height: 21, borderRadius: "50%",
-              display: "grid", placeItems: "center", bgcolor: resultColors[result] || badgeColors[side],
-              color: result ? "#080808" : "#fff", fontSize: String(label ?? "").length > 2 ? 9 : 12,
-              fontWeight: 800, lineHeight: 1,
-            }}>{label}</Box>;
+              gridRow: row + 1, gridColumn: col - offset + 1, position: "relative",
+              width: 29, height: 24, justifySelf: "end", alignSelf: "end",
+              display: "grid", placeItems: "center", bgcolor: patternColors[kind],
+              "&::after": isDecal || isShadow ? {
+                content: '""', position: "absolute", bottom: 0, left: 0,
+                borderBottom: "12px solid #ff9140", borderRight: "8px solid transparent",
+              } : undefined,
+            }}>
+              <Box component="span" sx={{
+                width: 21, height: 21, borderRadius: "50%", display: "grid", placeItems: "center",
+                bgcolor: resultColors[result] || badgeColors[side], color: result ? "#080808" : "#fff",
+                fontSize: String(label ?? "").length > 2 ? 9 : 12, fontWeight: 800, lineHeight: 1,
+              }}>{label}</Box>
+            </Box>;
           })}
         </Box>
       </Box>;
