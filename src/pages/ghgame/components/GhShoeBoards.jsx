@@ -24,26 +24,43 @@ const badgeStyle = {
 
 function useComparison(board, shoe, gameId) {
   const storageKey = `gh-pattern-pick:${gameId}:${board}`;
-  const [zRows, setZRows] = useState([]);
+  const autoKey = `${storageKey}:auto-z`;
+  const [autoZ, setAutoZ] = useState(() => sessionStorage.getItem(autoKey) !== null);
+  const manualKey = `${storageKey}:manual-z`;
+  const [manualRows, setManualRows] = useState(() => {
+    const saved = sessionStorage.getItem(manualKey);
+    return saved ? saved.split(",").map(Number) : [];
+  });
+  useEffect(() => {
+    if (autoZ) {
+      sessionStorage.setItem(autoKey, "on");
+      sessionStorage.setItem(manualKey, manualRows.join(","));
+    } else {
+      sessionStorage.removeItem(autoKey);
+      sessionStorage.removeItem(manualKey);
+    }
+  }, [autoKey, manualKey, autoZ, manualRows]);
   const [showPick, setShowPick] = useState(true);
   const [enabled, setEnabled] = useState(true);
   const [result, setResult] = useState(null);
   useEffect(() => {
-    if ((!enabled && !showPick) || shoe == null || gameId == null) return;
+    if ((!enabled && !showPick && !autoZ) || shoe == null || gameId == null) return;
     let active = true;
     let timer;
     async function refresh() {
       try {
         if (!document.hidden) {
           const snapshot = sessionStorage.getItem(storageKey);
-          const { data } = await apiCaller.get(GH_GAMES_API.PATTERN_COMPARE, { board, shoe, snapshot, z_rows: zRows.join(",") });
+          const { data } = await apiCaller.get(GH_GAMES_API.PATTERN_COMPARE, {
+            board, shoe, snapshot, z_rows: manualRows.join(","), auto_z: autoZ,
+          });
           if (active) {
             sessionStorage.setItem(storageKey, data.snapshot);
-            setResult({ ...data, shoe, zRows, storageKey });
+            setResult({ ...data, shoe, manualRows, storageKey, autoZ });
           }
         }
       } catch {
-        if (active) setResult({ shoe, zRows, storageKey, failed: true });
+        if (active) setResult({ shoe, manualRows, storageKey, autoZ, failed: true });
       }
       if (active) timer = setTimeout(refresh, 10000);
     }
@@ -52,14 +69,16 @@ function useComparison(board, shoe, gameId) {
       active = false;
       clearTimeout(timer);
     };
-  }, [board, enabled, showPick, shoe, zRows, storageKey, gameId]);
-  const current = result && result.shoe === shoe && result.zRows === zRows && result.storageKey === storageKey ? result : null;
+  }, [board, enabled, showPick, autoZ, shoe, manualRows, storageKey, gameId]);
+  const current = result && result.autoZ === autoZ && result.shoe === shoe && result.manualRows === manualRows && result.storageKey === storageKey ? result : null;
   return {
     enabled,
     toggle: () => setEnabled(value => !value),
     showPick,
-    zRows,
-    toggleZ: number => setZRows(rows => rows.includes(number)
+    zRows: current?.z_rows ?? manualRows,
+    autoZ,
+    toggleAutoZ: () => setAutoZ(value => !value),
+    toggleZ: number => setManualRows(rows => (current?.z_rows ?? rows).includes(number)
       ? rows.filter(row => row !== number) : [...rows, number]),
     togglePick: () => setShowPick(value => !value),
     summary: current?.summary,
@@ -99,6 +118,13 @@ function ChartHeading({ title, showRounds, onToggle, comparison, compact }) {
         "&&": { px: 1, fontSize: 13 } }}>
       전체 : {summary.total}/{summary.wins}-{summary.losses} ({summary.win_rate}%)
     </Box>}
+    <Box component="button" type="button" aria-label={`${title} 자동Z`}
+      aria-pressed={comparison.autoZ} onClick={comparison.toggleAutoZ}
+      title="정픽 승률 33% 미만에서 자동Z 발동, 33% 이상에서 자동 복귀"
+      sx={{ ...badgeStyle, cursor: "pointer", border: "1px solid #74859a",
+        color: comparison.autoZ ? "#ffeb3b" : "#fff", bgcolor: comparison.autoZ ? "#1565c0" : "#20262e" }}>
+      자동Z
+    </Box>
   </Box>;
 }
 
@@ -107,6 +133,7 @@ function ComparisonCounts({ comparison, number, ten }) {
   if (!comparison.rows) return <span>…</span>;
   const counts = comparison.rows[number - 1] ?? { total: 0, p: 0, b: 0 };
   const step = comparison.steps?.[number - 1];
+  const rate = comparison.win_rates?.[number - 1];
   const wins = comparison.wins?.[number - 1];
   return <>
     {!ten && <span title="발동 건수">{counts.total}</span>}
@@ -116,6 +143,7 @@ function ComparisonCounts({ comparison, number, ten }) {
       style={{ color: step === 1 ? "#edf1f5" : "#ffb74d" }}>{step}S</span>}
     {wins != null && <span title={`${number}번 누적 적중 횟수`}
       style={{ color: "#69e99f" }}>{wins}W</span>}
+    {rate != null && <span title={`${number}번 정픽 승률`} style={{ color: "#fff" }}>{rate}%</span>}
   </>;
 }
 
@@ -125,7 +153,7 @@ function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds,
   const label = `${ten ? 10 : 6}매 ${number}번 발동픽 반전`;
   const preview = picks?.preview?.row === number ? picks.preview : null;
   return <Box>
-    <Box sx={{ display: "flex", alignItems: "center", height: 20, mb: 0.5, gap: ten ? "3px" : "4px",
+    <Box sx={{ display: "flex", alignItems: "center", height: 20, mb: 0.5, gap: ten ? "2px" : "4px",
       fontSize: 11, fontWeight: 700, whiteSpace: "nowrap", color: "#edf1f5", fontVariantNumeric: "tabular-nums" }}>
       <Box sx={{ ...badgeStyle, height: 20, minWidth: ten ? 19 : 30, px: ten ? 0 : 0.5,
         bgcolor: active ? "#d32f2f" : "#282e36", color: active ? "#fff" : "#d5dce4" }}>
@@ -192,6 +220,14 @@ const axisLabels = {
   waiting: "대기", result: "결과", axis: "축", pick: "예상 픽", hit: "적중", miss: "미적중", stop: "2회 적중 종료",
 };
 
+function RoundRange({ label, children }) {
+  return <Box sx={{ position: "relative", alignSelf: "flex-end" }}>
+    <Box component="h4" sx={{ position: "absolute", bottom: "100%", m: 0, mb: 0.75,
+      fontSize: 13, color: "#ff452b" }}>{label}</Box>
+    {children}
+  </Box>;
+}
+
 function TenAxisTable({ cells }) {
   return <Box component="section" aria-label="10매 축 픽" sx={{ ...tenTableStyle, alignSelf: "flex-end" }}>
     {cells.map(({ status, side }, index) => {
@@ -235,7 +271,7 @@ export default function GhShoeBoards({ boards, gameId }) {
         onToggle={() => setShowTenRounds((shown) => !shown)} />
       <Box sx={{ display: "flex", gap: 1, width: "max-content" }}>
         <TenRoundTable boards={boards} />
-        <Box aria-label="십매표 행별 패턴판" sx={{ display: "grid", width: 649,
+        <Box aria-label="십매표 행별 패턴판" sx={{ display: "grid", minWidth: 649, columnGap: 1,
           gridTemplateColumns: "repeat(5, max-content)", justifyContent: "space-between",
           gridTemplateRows: "auto 1fr auto", rowGap: 1 }}>
           <Box aria-hidden="true" sx={{ gridColumn: "1 / -1", gridRow: 2, border: "1px solid #55606b" }} />
@@ -243,7 +279,17 @@ export default function GhShoeBoards({ boards, gameId }) {
             active={boards.ten_active_pattern === index + 1} controls={ten} showRounds={showTenRounds} matchedRounds={tenMatchedRounds}
             rounds={boards.ten_pattern_rounds[index]} number={index + 1} />)}
         </Box>
-        <TenAxisTable cells={boards.ten_axis_cells} />
+        <RoundRange label="1120">
+          <TenAxisTable cells={boards.ten_axis_cells.slice(0, 20)} />
+        </RoundRange>
+        <RoundRange label="3150">
+          <Box sx={tenTableStyle}>
+            {Array.from({ length: 20 }, (_, i) => (
+              <Box key={i} sx={{ display: "grid", placeItems: "center", fontSize: 12,
+                color: "#edf1f5", bgcolor: "#000" }}>{31 + i}</Box>
+            ))}
+          </Box>
+        </RoundRange>
       </Box>
     </Box>
     <GhTn999Preview road={boards.tn999_road} />

@@ -3119,7 +3119,7 @@ export default function GhUserGamePage() {
 
           {isAdmin && <>
             {gameTools}
-            <GhShoeBoards gameId={gameId} boards={roundState?.shoe_boards} />
+            <GhShoeBoards key={gameId} gameId={gameId} boards={roundState?.shoe_boards} />
             {roundState && <GhCurrentBetConditions
               config={roundStateLower?.user_options_snapshot?.config ?? config?.user_options_snapshot?.config ?? config}
               roundState={roundStateLower}
