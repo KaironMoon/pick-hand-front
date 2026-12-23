@@ -6,10 +6,10 @@ import styles from "./GhGroupSettings.module.css";
 const steps = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const fiveSteps = steps.slice(0, 5);
 
-function Field({ name, label, orange = false, input, disabled = false }) {
+function Field({ name, label, orange = false, input }) {
   return <label className={orange ? styles.orange : styles.field}>
     {label}
-    <input type="number" step={0.1} inputMode="decimal" disabled={disabled} {...input} aria-label={name + " " + label} />
+    <input type="number" step={0.1} inputMode="decimal" {...input} aria-label={name + " " + label} />
   </label>;
 }
 
@@ -27,54 +27,66 @@ function Panel({ name, description, form, children }) {
   </section>;
 }
 
-function BasicFields({ name, form, individual = false, fixed = false }) {
+const grades = [1, 2, 3];
+
+function BasicFields({ name, form, individual = false, fixed = false, grade }) {
+  const prefix = grade > 1 ? `grade_${grade}_` : "";
+  const title = grade ? `${name} ${grade}등급` : name;
   return <div className={styles.stack}>
     <div className={styles.row}>
-      <Field name={name} label="목표획득" disabled={fixed} input={form.input("goal")} />
+      <Field name={title} label="목표획득" input={form.input(prefix + "goal")} />
       {individual && <strong>번호별 목표획득</strong>}
     </div>
-    <strong>배팅설정</strong>
+    <strong className={styles.row}>배팅설정
+      {grade && <span className={styles.grade} data-grade={grade}>{grade}등급</span>}
+    </strong>
     {(fixed ? fiveSteps : steps).map(step => <div key={step} className={styles.row}>
-      <Field name={name} label={step + "단계"} disabled={fixed && step !== 1} input={form.input("amount_" + step)} />
+      <Field name={title} label={step + "단계"} input={form.input(prefix + "amount_" + step)} />
       {individual && <label className={styles.convert}>
-        <input type="checkbox" {...form.check("convert_" + step)} aria-label={name + " " + step + "단계 미적중시 발동픽 Z로 변환"} />
-        단계 미적중시 발동픽 Z로 변환
+        <input type="checkbox" {...form.convert(step)} aria-label={name + " " + step + "단계 미적중시 발동픽 Z로 변환"} />
+        단계 미적중 시 발동픽 Z로 변환
       </label>}
       {fixed && step < 5 && <>
-        <Field orange name={name + " " + step + "단계"} label="손실" disabled />
-        <strong>일때 다음단계</strong>
+        <Field orange name={name + " " + step + "단계"} label="손실" input={form.input("loss_" + step)} />
+        <strong>도달 시 다음 단계</strong>
       </>}
     </div>)}
   </div>;
 }
 
-function RecoveryFields({ name, form }) {
-  return <div className={styles.recovery}>
-    <Field orange name={name} label="손실" input={form.input("loss_limit")} />
-    {[1, 2, 3, 4].map(group => {
-      const title = name + " " + group + "세트";
-      return <div key={group} className={styles.stack}>
-        <Field orange name={title} label="목표" input={form.input(`orange_${group}_goal`)} />
-        {fiveSteps.map(step => <Field orange key={step} name={title} label={step + "단"} input={form.input(`orange_${group}_amount_${step}`)} />)}
-        <label>어시<select disabled aria-label={title + " 어시"} /></label>
-      </div>;
-    })}
+function GradeConditions({ name, form, board }) {
+  return <div className={styles.conditions}>
+    {grades.map(grade => <label key={grade} data-grade={grade}>
+      <strong>{grade}등급</strong>
+      {grade === 3 ? `1~${board}번 중 해당 번호의 정픽 승률이` : "전체 정픽 승률이"}
+      <select {...form.input("rate_" + grade)} aria-label={name + " " + grade + "등급 기준 승률"}>
+        <option value="">미지정</option>
+        {Array.from({ length: 101 }, (_, value) => <option key={value} value={value}>{value}%</option>)}
+      </select>
+      {grade === 3 ? "이하면 Z픽으로 진입하고, 이후 번호별 승률에 따라 정픽과 Z픽을 전환합니다."
+        : `${grade === 1 ? "이하" : "이상"}이면 정픽으로 진입합니다. 1단계로 돌아오면 등급을 다시 판정합니다.`}
+    </label>)}
+    <span>3등급 → 1등급 → 2등급 순으로 판정합니다. 조건이 없거나 해당 등급의 목표를 달성했으면 대기합니다.</span>
   </div>;
 }
 
-function PickRule({ name, board, form }) {
-  function count(key, label) {
-    return <select disabled={!form} {...form?.input(key)} aria-label={name + " " + label}>
-      <option value="" />
-      {form && Array.from({ length: board }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
-    </select>;
-  }
-  return <div className={styles.rule}>
-    <label><input type="checkbox" disabled={!form} {...form?.check("sum_enabled")} aria-label={name + " 합계 사용"} />합계</label>
-    {count("sum_rows", "합계")}
-    <span>입력시 1번~{board}번중 W최하위</span>
-    {count("lowest_rows", "W최하위 개수")}
-    <span>개를 {form && board === 10 ? "정방향" : "발동픽 Z"}</span>
+function PickRules({ name, board, form, fixed = false }) {
+  return <div className={styles.rules}>
+    <strong>{name} 승률 최하위 조건</strong>
+    {["", "_2"].map((suffix, i) => {
+      const title = `${name} 조건 ${i + 1} `;
+      const count = (key, label) => <select {...form.input(key + suffix)} aria-label={title + label}>
+        <option value="" />
+        {Array.from({ length: board }, (_, row) => <option key={row} value={row + 1}>{row + 1}</option>)}
+      </select>;
+      return <div key={suffix} className={styles.rule}>
+        <label><input type="checkbox" {...form.check("sum_enabled" + suffix)} aria-label={title + "합계 사용"} />합계</label>
+        {count("sum_rows", "합계")}
+        <span>도달 시 정픽 승률 최하위</span>
+        {count("lowest_rows", "승률 최하위 개수")}
+        <span>개를 {fixed && board === 10 ? "정픽" : "발동픽 Z"}</span>
+      </div>;
+    })}
   </div>;
 }
 
@@ -91,11 +103,25 @@ export default function GhGroupSettings({ label, blocked }) {
 
   function fields(name) {
     const section = draft[name] || {};
-    const update = (key, value) => setDraft({ ...draft, [name]: { ...section, [key]: value } });
+    const update = (key, value) => setDraft(current => ({
+      ...current, [name]: { ...current[name], [key]: value },
+    }));
     return {
       enabled: !!section.enabled,
       toggle: () => update("enabled", !section.enabled),
       input: key => ({ value: section[key] ?? "", onChange: event => update(key, event.target.value) }),
+      convert: step => ({
+        checked: !!section["convert_" + step],
+        onChange: event => {
+          const checked = event.target.checked;
+          setDraft(current => {
+            const next = { ...current[name] };
+            for (const n of steps) delete next["convert_" + n];
+            if (checked) next["convert_" + step] = true;
+            return { ...current, [name]: next };
+          });
+        },
+      }),
       check: key => ({ checked: !!section[key], onChange: event => update(key, event.target.checked) }),
     };
   }
@@ -109,42 +135,43 @@ export default function GhGroupSettings({ label, blocked }) {
     </Box>
     <Dialog open={open} onClose={() => persist(false)} maxWidth="xl" fullWidth
       PaperProps={{ "aria-label": individual + " / " + group + " 설정", sx: {
-        bgcolor: "#fff", color: "#14191f", backgroundImage: "none", maxWidth: 1290,
+        bgcolor: "#fff", color: "#14191f", backgroundImage: "none", maxWidth: 1360,
         m: { xs: 1, sm: 3 }, width: "calc(100% - 16px)",
       } }}>
       <DialogContent sx={{ px: { xs: 1.5, sm: 3 } }}>
         {error && <Alert severity="error">{error}</Alert>}
         {locked && !loading && !error && <Alert severity="info">게임 중에는 설정을 변경할 수 없습니다.</Alert>}
         <fieldset disabled={disabled} className={styles.panels}>
-          <Panel name={individual} form={aForm} description={isSix && "각 번호별로 지정한 목표획득"}>
+          <Panel name={individual} form={aForm} description="번호별로 지정한 목표획득">
             <BasicFields name={individual} form={aForm} individual />
           </Panel>
-          <Panel name={group} form={gForm} description={isSix && "1번~6번 통합으로 지정한 목표획득"}>
+          <Panel name={group} form={gForm} description={`1번~${board}번 통합, 등급별 목표획득`}>
             <div className={styles.columns}>
-              <BasicFields name={group} form={gForm} />
-              <RecoveryFields name={group} form={gForm} />
+              {grades.map(grade => <BasicFields key={grade} name={group} form={gForm} grade={grade} />)}
             </div>
-            <PickRule name={group} board={board} />
           </Panel>
           <Panel name={fixed} form={fixedForm}
-            description={isSix ? "1번~6번 통합으로 게임 마감까지 고정뱃" : "1번~10번 통합으로 게임 마감까지 발동픽 Z로 고정뱃"}>
+            description={`1번~${board}번 통합, ${isSix ? "정픽" : "Z픽"} 고정 배팅`}>
             <BasicFields name={fixed} form={fixedForm} fixed />
             <div className={styles.returns}>
               {fiveSteps.slice(1).map(step => <label key={step}>
-                {step}단계로 이동하여 진행된 총 획득이{" "}
-                <input type="number" disabled aria-label={fixed + " " + step + "단계 복귀 획득"} /> 인 경우 1단계로 이동한다
+                {step}단계 진입 후 순이익이{" "}
+                <input type="number" step={0.1} inputMode="decimal" {...fixedForm.input("return_" + step)}
+                  aria-label={fixed + " " + step + "단계 복귀 획득"} /> P에 도달하면 1단계 복귀
               </label>)}
             </div>
-            <PickRule name={fixed} board={board} form={fixedForm} />
           </Panel>
+          <GradeConditions name={group} form={gForm} board={board} />
+          <div className={styles.generalRules}><PickRules name={group} board={board} form={gForm} /></div>
+          <PickRules name={fixed} board={board} form={fixedForm} fixed />
         </fieldset>
-        <Box sx={{ fontSize: 12, mt: 2, color: "#505965" }}>
-          목표획득과 주황색 목표는 누적 순이익(P) 기준이며 0.1P 단위로 입력합니다.
-          <br />기본 목표가 0P이면 게임 마감까지 목표 제한 없이 진행하고, 주황색 목표가 0P이면 주황색에 진입하지 않습니다.
-          <br />{fixed}은 1단계 금액(P)으로 {board}매 발동픽{isSix ? "과 같은 방향" : "의 반대 방향(Z)"}에 배팅합니다.
-          <br />픽이 나온 번호 수가 합계에 도달한 판부터 매판 W 하위 번호만 {isSix ? "반대 방향(Z)" : "정방향"}으로 배팅합니다. 동점이면 낮은 번호가 우선입니다.
-          <br />W는 {fixed}의 최종 발동픽이 적중한 횟수입니다.
-          <br />{individual}와 {group}는 설정만 저장합니다. 사용안함으로 전환해도 입력값은 유지됩니다.
+        <Box sx={{ fontSize: 12, mt: 2, color: "#505965", lineHeight: 1.7 }}>
+          금액은 0.1P 단위입니다. 목표획득은 누적 순이익 기준이며, 0P 또는 미입력이면 제한이 없습니다.
+          <br />{individual}는 번호별 목표를 달성하면 해당 번호만 건너뜁니다. Z 변환은 한 단계만 선택할 수 있고 적중까지 유지됩니다.
+          <br />{individual}와 {group}는 적중하거나 마지막 단계에서 미적중하면 1단계로 돌아갑니다.
+          <br />{fixed}의 손실과 복귀 기준은 각 단계 진입 후의 순손익입니다. 미입력한 조건은 적용하지 않습니다.
+          <br />합계는 픽이 나온 번호 수입니다. 두 조건을 모두 충족하면 아래 조건을 적용합니다. 승률 기록이 없는 번호는 순위에서 제외하며 동률이면 낮은 번호가 우선입니다.
+          <br />승률 최하위 조건은 {group}의 모든 등급에 적용합니다. 사용안함으로 전환해도 입력값은 유지됩니다.
         </Box>
       </DialogContent>
       <DialogActions sx={{ borderTop: "1px solid #ddd", px: 2 }}>

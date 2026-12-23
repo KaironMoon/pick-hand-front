@@ -3,7 +3,9 @@ import { GH_GAMES_API } from "@/constants/api-url";
 import useGhStrategySettings from "./useGhStrategySettings";
 
 const endpoint = GH_GAMES_API.HZ_SETTINGS;
-const orange = "#bd5a00";
+const assists = ["AS1", "AS2", "AS3", "AS4", "AS5"];
+const patterns = ["초초황황초 → 초", "초황초황 → 초", "초초초황황황 → 초", "초초초초황황황 → 황",
+  "초초초황초초초황 → 초", "초초초초황초초초 → 초", "초초초황황초초초 → 황"];
 
 const strategies = ["1HZ", "23HZ", "1HZ 23HZ"];
 const row = { display: "flex", alignItems: "center", gap: "4px" };
@@ -11,27 +13,25 @@ const row = { display: "flex", alignItems: "center", gap: "4px" };
 function HzFields({ name, value, onChange, disabled }) {
   const enabled = value.enabled ?? true;
   const set = (key, next) => onChange({ ...value, [key]: next });
-  function field(key, label, index, group = 0) {
-    const recovery = key === "loss_limit" || key.startsWith("orange");
-    const inactive = disabled || group > 0;
-    const title = name + (recovery ? " 주황색 " + (group + 1) + "세트 " : " 기본 ") + label;
+  function field(key, label, index) {
+    const title = name + " " + label;
     return <Box component="label" key={title} sx={{
-      ...row, justifyContent: "space-between", color: recovery ? orange : "#14191f",
+      ...row, justifyContent: "space-between", color: "#14191f",
       fontWeight: index == null ? 700 : 500,
     }}>
       {label}
-      <Box component="input" type="number" aria-label={title} disabled={inactive}
+      <Box component="input" type="number" aria-label={title} disabled={disabled}
         inputMode="decimal" step={0.1}
-        value={group ? "" : (index == null ? value[key] : value[key]?.[index]) ?? ""}
+        value={(index == null ? value[key] : value[key]?.[index]) ?? ""}
         onChange={event => {
           if (index == null) return set(key, event.target.value);
           const amounts = [...(value[key] || [])];
           amounts[index] = event.target.value;
           set(key, amounts);
         }}
-        sx={{ width: recovery && key !== "loss_limit" ? 46 : 56, height: 27, boxSizing: "border-box",
-          textAlign: "right", px: 0.5, color: "inherit", backgroundColor: inactive ? "#f2f4f6" : "#fff",
-          font: "inherit", border: "1px solid", borderColor: recovery ? "#ec9600" : "#9ba3ad",
+        sx={{ width: 54, height: 27, boxSizing: "border-box",
+          textAlign: "right", px: 0.5, color: "inherit", backgroundColor: disabled ? "#f2f4f6" : "#fff",
+          font: "inherit", border: "1px solid", borderColor: "#9ba3ad",
           borderRadius: "2px", "&::-webkit-inner-spin-button": { appearance: "none" } }} />
     </Box>;
   }
@@ -49,7 +49,7 @@ function HzFields({ name, value, onChange, disabled }) {
       {Array.from({ length: 9 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
     </select>;
   }
-  const stack = { display: "grid", gridAutoRows: "27px", rowGap: 1, alignItems: "center" };
+  const stack = { display: "grid", gridAutoRows: "minmax(27px, auto)", rowGap: 1, alignItems: "center" };
   return <Box component="section" aria-label={name} sx={{ fontSize: { xs: 12, sm: 13 }, colorScheme: "light" }}>
     <Box sx={{ ...row, justifyContent: "space-between", flexWrap: "wrap", pb: 1, mb: 1.5,
       borderBottom: "1px solid #a2a8af", color: "#145bd1", fontSize: 12 }}>
@@ -65,23 +65,27 @@ function HzFields({ name, value, onChange, disabled }) {
       </Box>
       {check("halve_goal", "손실합계 발동시 목표획득 50% 줄이기")}
     </Box>
-    <Box sx={{ display: "grid", gridTemplateColumns: "1.25fr 2fr", gap: { xs: 1, sm: 2.5 },
-      alignItems: "start", whiteSpace: "nowrap" }}>
-      <Box sx={stack}>
+    <Box sx={{ ...stack, whiteSpace: "nowrap" }}>
+      <Box sx={{ ...row, gap: 2 }}>
         {field("goal", "목표획득")}
-        <strong>배팅설정</strong>
-        {Array.from({ length: 9 }, (_, i) => field("amounts", (i + 1) + "단계", i))}
+        {field("loss_limit", "손실합계")}
       </Box>
-      <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: { xs: 1, sm: 2 }, rowGap: 1 }}>
-        <Box sx={{ gridColumn: "1 / -1", width: 95 }}>{field("loss_limit", "손실")}</Box>
-        {[0, 1, 2, 3].map(group => <Box key={group} sx={stack}>
-          {field("orange_goal", "목표", null, group)}
-          {Array.from({ length: 5 }, (_, i) => field("orange_amounts", (i + 1) + "단", i, group))}
-          <Box component="label" sx={{ ...row, justifyContent: "space-between", fontWeight: 700 }}>
-            어시<select disabled aria-label={name + " " + (group + 1) + "세트 어시"} style={{ width: 46, height: 23 }} />
-          </Box>
-        </Box>)}
-      </Box>
+      <strong>배팅설정</strong>
+      {Array.from({ length: 9 }, (_, i) => <Box key={i} sx={{ ...row, gap: 1, flexWrap: "wrap" }}>
+        <Box sx={{ width: 96 }}>{field("amounts", (i + 1) + "단계", i)}</Box>
+        <Box sx={{ ...row, flex: 1, justifyContent: "space-between", color: "#145bd1", fontSize: 12 }}>
+          미적 시
+          {assists.map(as => <label key={as} style={{ ...row, gap: 1 }}>
+            <input type="checkbox" disabled={disabled} style={{ margin: 0 }}
+              aria-label={name + " " + (i + 1) + "단계 " + as}
+              checked={value.assists?.[i] === as} onChange={event => {
+                const next = [...(value.assists || [])];
+                next[i] = event.target.checked ? as : null;
+                set("assists", next);
+              }} />{as}
+          </label>)}
+        </Box>
+      </Box>)}
     </Box>
     <Box sx={{ ...row, flexWrap: "wrap", mt: 1.5, color: "#ae2924", fontSize: 12 }}>
       {check("wait_enabled", "손실합계 미사용시")}
@@ -102,7 +106,7 @@ export default function GhHzSettings({ blocked }) {
     </Box>
     <Dialog open={open} onClose={() => persist(false)} aria-labelledby="hz-title" maxWidth="xl" fullWidth
       PaperProps={{ sx: { bgcolor: "#fff", color: "#14191f", backgroundImage: "none",
-        maxWidth: 1270, m: { xs: 1, sm: 3 }, width: "calc(100% - 16px)" } }}>
+        maxWidth: 1390, m: { xs: 1, sm: 3 }, width: "calc(100% - 16px)" } }}>
       <DialogTitle id="hz-title" sx={{ fontSize: 18, fontWeight: 700, pb: 1, px: { xs: 1.5, sm: 3 } }}>
         1HZ · 23HZ
         <Box component="span" sx={{ display: { xs: "block", sm: "inline" }, ml: { sm: 2 }, fontSize: 13, color: "#b42220" }}>
@@ -112,17 +116,36 @@ export default function GhHzSettings({ blocked }) {
       <DialogContent sx={{ px: { xs: 1.5, sm: 3 } }}>
         {error && <Alert severity="error">{error}</Alert>}
         {locked && !loading && !error && <Alert severity="info">게임 중에는 설정을 변경할 수 없습니다.</Alert>}
-        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))",
-          gap: 3, mt: 1, overflowX: "auto" }}>
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 370px), 1fr))",
+          gap: 2, mt: 1, overflowX: "auto" }}>
           {strategies.map(name => <HzFields key={name} name={name} value={draft[name] || { enabled: false }}
             disabled={locked || loading || saving} onChange={value => setDraft({ ...draft, [name]: value })} />)}
         </Box>
-        <Box sx={{ fontSize: 12, mt: 2, color: "#505965" }}>
-          목표획득은 전략별 슈 전체 순이익 기준입니다. 주황색 목표는 주황색에 진입할 때마다 순이익을 새로 집계합니다.
-          <br />기본 목표가 0P이면 게임 마감까지 목표 제한 없이 진행하고, 주황색 목표가 0P이면 주황색에 진입하지 않습니다.
-          <br />금액은 0.1P 단위로 입력합니다. 오토에서만 배율이 적용됩니다.
-          <br />손실합계 초과 또는 기본 마지막 단계 미적 시 주황색 1단계부터 시작합니다. 손실 금액은 비워 둘 수 있습니다.
-          <br />주황색은 왼쪽 위 한 세트만 사용합니다. 주황색 목표가 0P보다 크면 하단 대기 기능은 작동하지 않습니다.
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 410px), 1fr))",
+          gap: 2, mt: 2, borderTop: "1px solid #ddd", pt: 1.5, fontSize: 13, lineHeight: 1.9 }}>
+          <Box sx={{ color: "#145bd1" }}>
+            <strong>미적중 후 어시스트 · 단계별 하나 선택</strong>
+            <div>AS1　초록점이 나오면 초록점픽</div>
+            <div>AS2　4볼 이상 알패턴 우선, 없으면 그림패턴의 다음 색을 반전</div>
+            <div style={{ paddingLeft: 42 }}>최장 패턴의 다음 색 중 다수결로 정하고 동률이면 최근 결과 적용</div>
+            <div>AS3　지정 패턴에 따라 진입하며 반전 패턴은 픽도 반전</div>
+            <div>AS4　황점이 나오면 황점픽</div>
+            <div>AS5　초록점이 3개 연속 나오면 황점픽</div>
+          </Box>
+          <Box sx={{ color: "#71419c" }}>
+            <strong>AS3 지정 패턴 · 줄 첫 공부터 비교</strong>
+            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(185px, 1fr))" }}>
+              {patterns.map((pattern, i) => <div key={pattern}>{i + 1}. {Array.from(pattern, (c, j) =>
+                <span key={j} style={{ color: c === "초" ? "#00833a" : c === "황" ? "#b65c00" : "inherit" }}>{c}</span>)}</div>)}
+            </Box>
+            10. 데칼(D) 대칭 3볼 이상　11. 그림자(G) 대칭 3볼 이상
+          </Box>
+        </Box>
+        <Box sx={{ fontSize: 12, mt: 2, color: "#505965", lineHeight: 1.7 }}>
+          전략별로 미적중 다음 발동부터 TN999 결과를 모읍니다. 하단 대기가 있으면 대기 종료 후부터 모읍니다.
+          <br />조건을 충족하면 다음 발동에 다음 단계 금액으로 배팅합니다. 적중하면 1단계로 돌아가며 마지막 단계에서 미적중하면 해당 전략을 종료합니다.
+          <br />목표획득은 전략별 슈 누적 순이익 기준이며 0P이면 제한이 없습니다. 손실합계 초과 시 체크한 경우에만 목표를 한 번 절반으로 줄이고 단계는 유지합니다.
+          <br />손실합계를 비워 두면 하단 대기를 사용할 수 있습니다. 금액은 0.1P 단위이며 오토에서만 배율을 적용합니다.
         </Box>
       </DialogContent>
       <DialogActions sx={{ borderTop: "1px solid #ddd", px: 2 }}>

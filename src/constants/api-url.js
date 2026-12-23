@@ -66,6 +66,7 @@ const GH_GAMES_API = {
   NEXT: "/api/v1/gh/games/next",
   LAST_ACTIVE: "/api/v1/gh/games/last-active",
   PATTERN_STATS: "/api/v1/gh/games/pattern-stats",
+  TN999_PATTERN: "/api/v1/gh/games/tn999-pattern",
   PATTERN_COMPARE: "/api/v1/gh/games/pattern-stats/compare",
   SHUFFLE_STATUS: (id) => `/api/v1/gh/games/${id}/shuffle-shoe`,
   SHUFFLE_SHOE: "/api/v1/gh/games/shuffle-shoe",

@@ -44,18 +44,21 @@ export default function GhRoundBetDetailDialog({ open, onClose, round, summary, 
     <DialogContent dividers>
       {wager?.group_bets?.length > 0 && <Box sx={{ mb: 2 }}>
         {wager.group_bets.map(bet => <Typography key={bet.strategy}>
-          {bet.strategy} · {bet.row}번{bet.reversed === false ? " (정방향)" : bet.reversed && " (Z)"} · {bet.side} {bet.amount}P
+          {bet.strategy} · {bet.row}번{bet.grade && ` · ${bet.grade}등급`}{bet.step && ` · ${bet.step}단계`}{bet.reversed === false ? " (정방향)" : bet.reversed && " (Z)"} · {bet.side} {bet.amount}P
         </Typography>)}
         {base.amount > 0 && <Typography>기존 배팅 · {base.side} {base.amount}P</Typography>}
         <Typography fontWeight={700}>최종 계산 · {wager.amount > 0 && !wager.bet_unavailable_reason
           ? `${wager.side} ${wager.amount}P` : "배팅 없음"}</Typography>
       </Box>}
       {wager?.pick_cycle?.hz_only && <Typography fontWeight={700} sx={{ mb: 2 }}>
-        {wager.hz && wager.amount > 0
+        {wager.hz && !wager.bet_unavailable_reason
           ? (wager.hz.bets || [wager.hz]).map(bet => <span key={bet.strategy} style={{ display: "block" }}>
-            {bet.strategy} · {bet.orange ? "주황색" : "기본"} {bet.step}단계 · {base.side} {bet.amount ?? base.amount}P {!wager.group_base && ({ hit: "적중", miss: "미적중" })[wager.status]}
+            {bet.strategy} · {bet.assist || (bet.orange ? "주황색" : "기본")} {bet.step}단계 · {bet.side ?? base.side} {bet.amount ?? base.amount}P{" "}
+            {({ hit: "적중", miss: "미적중" })[bet.status ?? (wager.group_base ? null : wager.status)]}
           </span>)
-          : "HZ 대기"}
+          : !wager.hz_assist_wait && "HZ 대기"}
+        {Object.entries(wager.hz_assist_wait ?? {}).map(([name, as]) =>
+          <span key={name} style={{ display: "block" }}>{name} · {as} 대기</span>)}
       </Typography>}
       {(s || !wager?.group_bets?.length) && <Box component="section" sx={sectionStyle}>
         {s ? <>

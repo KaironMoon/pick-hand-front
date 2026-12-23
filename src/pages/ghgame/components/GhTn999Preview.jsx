@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Box } from "@mui/material";
+import { GH_GAMES_API } from "@/constants/api-url";
+import apiCaller from "@/services/api-caller";
 import tn999Title from "@/assets/tn999-title.png";
 
 const badgeColors = { P: "#06f", B: "#ed300a", N: "#595959" };
@@ -17,9 +19,40 @@ const patternColors = { ball: "#484848", shape: "#318697" };
 const patternNames = { ball: "알패턴", shape: "그림패턴" };
 const roadWidth = 24;
 
+function useTn999Pattern() {
+  const [minimum, setMinimum] = useState(null);
+  const [status, setStatus] = useState("loading");
+
+  useEffect(() => {
+    if (status !== "loading") return;
+    let active = true;
+    apiCaller.get(GH_GAMES_API.TN999_PATTERN).then(({ data }) => {
+      if (!active) return;
+      setMinimum(data.minimum);
+      setStatus("ready");
+    }).catch(() => {
+      if (active) setStatus("loadError");
+    });
+    return () => { active = false; };
+  }, [status]);
+
+  async function save(value) {
+    setStatus("saving");
+    try {
+      const { data } = await apiCaller.put(GH_GAMES_API.TN999_PATTERN, { minimum: value });
+      setMinimum(data.minimum);
+      setStatus("ready");
+    } catch {
+      setStatus("saveError");
+    }
+  }
+
+  return { minimum, status, save, retry: () => setStatus("loading") };
+}
+
 function Tn999Road({ road }) {
   const [showRounds, setShowRounds] = useState(false);
-  const [minimum, setMinimum] = useState(null);
+  const { minimum, status, save, retry } = useTn999Pattern();
   const pattern = minimum ? road.patterns?.[minimum] : null;
   const highlighted = new Set(pattern?.rounds);
   const decal = new Set(road.patterns?.decal);
@@ -43,7 +76,8 @@ function Tn999Road({ road }) {
           <Box component="label" key={size} sx={{ display: "flex", alignItems: "center", gap: 0.25,
             fontSize: 13, cursor: "pointer", minHeight: 26 }}>
             <input type="checkbox" checked={minimum === size}
-              onChange={event => setMinimum(event.target.checked ? size : null)}
+              disabled={status !== "ready" && status !== "saveError"}
+              onChange={event => save(event.target.checked ? size : null)}
               style={{ margin: 0, cursor: "pointer", accentColor: "#1565c0", colorScheme: "dark" }} />
             {size}볼패턴
           </Box>
@@ -55,6 +89,12 @@ function Tn999Road({ road }) {
         회차 표시
       </Box>
     </Box>
+    {status === "loadError" && <Box role="alert" sx={{ color: "#ffb74d", mb: 1 }}>
+      패턴 설정을 불러오지 못했습니다. <button type="button" onClick={retry}>다시 시도</button>
+    </Box>}
+    {status === "saveError" && <Box role="alert" sx={{ color: "#ffb74d", mb: 1 }}>
+      패턴 설정을 저장하지 못했습니다. 다시 선택해 주세요.
+    </Box>}
     {[roadWidth, lowerColumns].map((columns, index) => {
       const offset = index * roadWidth;
       return <Box key={offset} ref={offset ? viewport : null} sx={{ overflowX: "auto", mt: offset ? 0.75 : 0 }}>
@@ -97,7 +137,7 @@ const strategyButtons = [
   { label: "DG-W", color: "#aaa", border: "#d52b00" },
 ];
 
-function Tn999Stats({ road }) {
+function Tn999Record({ road }) {
   return <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75, minHeight: 187,
     color: "#fff", fontSize: 14, fontWeight: 700, lineHeight: "25px", fontVariantNumeric: "tabular-nums" }}>
     <span>현재 : {road.streak || "없음"}</span>
@@ -122,6 +162,28 @@ function Tn999Stats({ road }) {
           {label}
         </Box>
       ))}
+    </Box>
+  </Box>;
+}
+
+function Tn999Stats({ road }) {
+  const losses = road.loss_strategies;
+  const leaders = road.top_strategies;
+  return <Box sx={{ flex: "1 0 220px", maxWidth: 320 }}>
+    <Tn999Record road={road} />
+    <Box component="section" aria-label="TN999 발동픽 통계" sx={{
+      mt: 1.5, display: "grid", gridTemplateColumns: "max-content 1fr", gap: 0.75,
+      fontSize: 14, lineHeight: 1.6, color: "#fff", fontWeight: 700,
+      fontVariantNumeric: "tabular-nums", whiteSpace: "normal", wordBreak: "keep-all",
+    }}>
+      <span>최대연패</span>
+      <span>{road.max_losses ? `${road.max_losses}연패` : "없음"}</span>
+      <span>연패시 발동픽명</span>
+      <span>{losses?.length ? losses.join(", ") : "없음"}{losses?.length > 1 && " (혼재)"}</span>
+      <span>최다적중 발동픽명</span>
+      <span>{leaders?.length
+        ? `${leaders.join(", ")} (${leaders.length > 1 ? "각 " : ""}${road.top_hits}회)`
+        : "없음"}</span>
     </Box>
   </Box>;
 }
