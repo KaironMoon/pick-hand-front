@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useAtom } from "jotai";
+import { tn999MinimumAtom } from "../tn999-pattern";
 import { Box } from "@mui/material";
 import { GH_GAMES_API } from "@/constants/api-url";
 import apiCaller from "@/services/api-caller";
@@ -20,7 +22,7 @@ const patternNames = { D: "데칼", G: "그림자", T: "그림패턴", DG: "DG",
 const roadWidth = 24;
 
 function useTn999Pattern() {
-  const [minimum, setMinimum] = useState(null);
+  const [minimum, setMinimum] = useAtom(tn999MinimumAtom);
   const [status, setStatus] = useState("loading");
 
   useEffect(() => {
@@ -34,7 +36,8 @@ function useTn999Pattern() {
       if (active) setStatus("loadError");
     });
     return () => { active = false; };
-  }, [status]);
+  }, [status, setMinimum]);
+  useEffect(() => () => setMinimum(null), [setMinimum]);
 
   async function save(value) {
     setStatus("saving");
