@@ -125,24 +125,26 @@ export default function GhHzSettings({ blocked }) {
           gap: 2, mt: 2, borderTop: "1px solid #ddd", pt: 1.5, fontSize: 13, lineHeight: 1.9 }}>
           <Box sx={{ color: "#145bd1" }}>
             <strong>미적중 후 어시스트 · 단계별 하나 선택</strong>
-            <div>AS1　초록점이 나오면 초록점픽</div>
-            <div>AS2　4볼 이상 알패턴 우선, 없으면 그림패턴의 다음 색을 반전</div>
+            <div>AS1&emsp;초록점이 나오면 초록점픽</div>
+            <div>AS2&emsp;4볼 이상 알패턴 우선, 없으면 그림패턴의 다음 색을 반전</div>
             <div style={{ paddingLeft: 42 }}>최장 패턴의 다음 색 중 다수결로 정하고 동률이면 최근 결과 적용</div>
-            <div>AS3　지정 패턴에 따라 진입하며 반전 패턴은 픽도 반전</div>
-            <div>AS4　황점이 나오면 황점픽</div>
-            <div>AS5　초록점이 3개 연속 나오면 황점픽</div>
+            <div>AS3&emsp;지정 패턴에 따라 진입하며 반전 패턴은 픽도 반전</div>
+            <div>AS4&emsp;황점이 나오면 황점픽</div>
+            <div>AS5&emsp;초록점이 3개 연속 나오면 황점픽</div>
           </Box>
           <Box sx={{ color: "#71419c" }}>
-            <strong>AS3 지정 패턴 · 줄 첫 공부터 비교</strong>
+            <strong>AS3 지정 패턴 · 1~7번은 줄 첫 공부터 비교하고 완성 즉시 판정</strong>
             <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(185px, 1fr))" }}>
               {patterns.map((pattern, i) => <div key={pattern}>{i + 1}. {Array.from(pattern, (c, j) =>
                 <span key={j} style={{ color: c === "초" ? "#00833a" : c === "황" ? "#b65c00" : "inherit" }}>{c}</span>)}</div>)}
             </Box>
-            10. 데칼(D) 대칭 3볼 이상　11. 그림자(G) 대칭 3볼 이상
+            10. 데칼(D) 대칭 3볼 이상&emsp;11. 그림자(G) 대칭 3볼 이상
+            <div>10·11번은 마지막 줄이 꺾이지 않아도 대칭이 맞으면 바로 판정합니다.</div>
           </Box>
         </Box>
         <Box sx={{ fontSize: 12, mt: 2, color: "#505965", lineHeight: 1.7 }}>
-          전략별로 미적중 다음 발동부터 TN999 결과를 모읍니다. 하단 대기가 있으면 대기 종료 후부터 모읍니다.
+          어시스트는 미적중 다음 발동부터, 하단 대기가 있으면 대기 종료 후부터 모든 TN999 발동 결과를 모읍니다.
+          <br />어시스트 중에는 1HZ·23HZ 연승 조건을 적용하지 않고 선택한 AS 조건만 확인합니다.
           <br />조건을 충족하면 다음 발동에 다음 단계 금액으로 배팅합니다. 적중하면 1단계로 돌아가며 마지막 단계에서 미적중하면 해당 전략을 종료합니다.
           <br />목표획득은 전략별 슈 누적 순이익 기준이며 0P이면 제한이 없습니다. 손실합계 초과 시 체크한 경우에만 목표를 한 번 절반으로 줄이고 단계는 유지합니다.
           <br />손실합계를 비워 두면 하단 대기를 사용할 수 있습니다. 금액은 0.1P 단위이며 오토에서만 배율을 적용합니다.
