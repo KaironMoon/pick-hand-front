@@ -132,7 +132,7 @@ function Tn999Road({ road }) {
             return <Box key={round} role="img" aria-label={title} title={title} sx={{
               gridRow: row + 1, gridColumn: col - offset + 1, position: "relative",
               width: 29, height: 24, justifySelf: "end", alignSelf: "end",
-              display: "grid", placeItems: "center", bgcolor: names.length ? patternColor : undefined,
+              display: "grid", placeItems: "center", bgcolor: (isDecal || isShadow || names.length) ? patternColor : undefined,
               "&::after": isDecal || isShadow ? {
                 content: '""', position: "absolute", bottom: 0, left: 0,
                 borderBottom: "12px solid #ff9140", borderRight: "8px solid transparent",
