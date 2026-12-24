@@ -74,7 +74,7 @@
 }
 .panels input::-webkit-inner-spin-button { appearance: none; }
 .panels input[type=checkbox] { margin: 0; }
-.panels .orange { width: 88px; color: #bd5a00; }
+.panels .orange { width: 116px; color: #bd5a00; }
 .orange input[type=number], .returns input[type=number] { border-color: #ec9600; }
 .orange input[type=number], .panels select { background: #eceff2; }
 .columns {
@@ -92,6 +92,24 @@
   border-radius: 3px;
   font-size: 12px;
 }
+.martin {
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid #ccd1d7;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.martin strong { color: #ad5000; }
+.martin select { width: 65px; }
+.martin span { color: #505965; }
+.martinAmounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+  gap: 6px;
+}
+.martinAmounts .field { width: 82px; gap: 3px; }
 .returns { margin-top: 18px; font-size: 12px; }
 .returns label { display: block; line-height: 27px; }
 .returns input[type=number] { width: 52px; }

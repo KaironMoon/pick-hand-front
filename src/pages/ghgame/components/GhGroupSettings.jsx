@@ -47,10 +47,29 @@ function BasicFields({ name, form, individual = false, fixed = false, grade }) {
         단계 미적중 시 발동픽 Z로 변환
       </label>}
       {fixed && step < 5 && <>
-        <Field orange name={name + " " + step + "단계"} label="손실" input={form.input("loss_" + step)} />
+        <Field orange name={name + " " + step + "단계"} label="누적 손실" input={form.input("loss_" + step)} />
         <strong>도달 시 다음 단계</strong>
       </>}
     </div>)}
+  </div>;
+}
+
+function FixedMartin({ name, form }) {
+  const percent = (key, label) => <select {...form.input(key)} aria-label={name + " 마틴A " + label}>
+    <option value="">%</option>
+    {Array.from({ length: 101 }, (_, value) => <option key={value} value={value}>{value}%</option>)}
+  </select>;
+  return <div className={styles.martin}>
+    <label><input type="checkbox" {...form.check("martin_enabled")} aria-label={name + " 마틴A 사용"} />
+      <strong>마틴A 자동 전환</strong>
+    </label>
+    <div>목표액의 {percent("martin_trigger", "도달률")} 도달 후 전체 누적 순손익이 0P 이하가 되면</div>
+    <div>목표액을 {percent("martin_reduction", "감소율")} 줄이고 마틴A 1단계부터 시작합니다.</div>
+    <div className={styles.martinAmounts}>
+      {steps.map(step => <Field key={step} name={name + " 마틴A"} label={step + "단"}
+        input={form.input("martin_amount_" + step)} />)}
+    </div>
+    <span>적중하면 1단계로 복귀합니다. 줄인 목표액을 달성하거나 마지막 설정 단계에서 미적중하면 종료합니다.</span>
   </div>;
 }
 
@@ -155,11 +174,12 @@ export default function GhGroupSettings({ label, blocked }) {
             <BasicFields name={fixed} form={fixedForm} fixed />
             <div className={styles.returns}>
               {fiveSteps.slice(1).map(step => <label key={step}>
-                {step}단계 진입 후 순이익이{" "}
+                {step}단계에서 전체 누적 순이익이{" "}
                 <input type="number" step={0.1} inputMode="decimal" {...fixedForm.input("return_" + step)}
                   aria-label={fixed + " " + step + "단계 복귀 획득"} /> P에 도달하면 1단계 복귀
               </label>)}
             </div>
+            <FixedMartin name={fixed} form={fixedForm} />
           </Panel>
           <GradeConditions name={group} form={gForm} board={board} />
           <div className={styles.generalRules}><PickRules name={group} board={board} form={gForm} /></div>
@@ -169,7 +189,7 @@ export default function GhGroupSettings({ label, blocked }) {
           금액은 0.1P 단위입니다. 목표획득은 누적 순이익 기준이며, 0P 또는 미입력이면 제한이 없습니다.
           <br />{individual}는 번호별 목표를 달성하면 해당 번호만 건너뜁니다. Z 변환은 한 단계만 선택할 수 있고 적중까지 유지됩니다.
           <br />{individual}와 {group}는 적중하거나 마지막 단계에서 미적중하면 1단계로 돌아갑니다.
-          <br />{fixed}의 손실과 복귀 기준은 각 단계 진입 후의 순손익입니다. 미입력한 조건은 적용하지 않습니다.
+          <br />{fixed}의 손실과 복귀 기준은 전체 누적 순손익입니다. 마틴A로 전환해도 누적 순손익은 유지됩니다. 미입력한 조건은 적용하지 않습니다.
           <br />합계는 픽이 나온 번호 수입니다. 두 조건을 모두 충족하면 아래 조건을 적용합니다. 승률 기록이 없는 번호는 순위에서 제외하며 동률이면 낮은 번호가 우선입니다.
           <br />승률 최하위 조건은 {group}의 모든 등급에 적용합니다. 사용안함으로 전환해도 입력값은 유지됩니다.
         </Box>
