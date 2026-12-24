@@ -124,16 +124,18 @@ function Tn999Road({ road }) {
           }} />}
           {marks.map(({ row, col, round, side, strategy, result }) => {
             const label = showRounds ? round : strategy;
-            const names = active.filter(code => matches[code].includes(round)).map(code => patternNames[code]);
+            const codes = active.filter(code => matches[code].includes(round));
             const isDecal = decal.has(round);
             const isShadow = shadow.has(round);
+            const showTriangle = isDecal || isShadow || codes.some(code => code === "D" || code === "G" || code === "DG");
+            const showBackground = codes.includes("T") || codes.includes("BL");
             const title = [`${round}회`, side, strategy, result && (result === "hit" ? "적중" : "미적중"),
-              isDecal && "데칼 축", isShadow && "그림자 축", ...names].filter(Boolean).join(" · ");
+              isDecal && "데칼 축", isShadow && "그림자 축", ...codes.map(code => patternNames[code])].filter(Boolean).join(" · ");
             return <Box key={round} role="img" aria-label={title} title={title} sx={{
               gridRow: row + 1, gridColumn: col - offset + 1, position: "relative",
               width: 29, height: 24, justifySelf: "end", alignSelf: "end",
-              display: "grid", placeItems: "center", bgcolor: (isDecal || isShadow || names.length) ? patternColor : undefined,
-              "&::after": isDecal || isShadow ? {
+              display: "grid", placeItems: "center", bgcolor: showBackground ? patternColor : undefined,
+              "&::after": showTriangle ? {
                 content: '""', position: "absolute", bottom: 0, left: 0,
                 borderBottom: "12px solid #ff9140", borderRight: "8px solid transparent",
               } : undefined,
