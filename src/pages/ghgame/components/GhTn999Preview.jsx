@@ -15,8 +15,8 @@ function PickBadge({ value }) {
 
 const resultColors = { hit: "#32cd32", miss: "#ffff00" };
 
-const patternColors = { ball: "#484848", shape: "#318697" };
-const patternNames = { ball: "알패턴", shape: "그림패턴" };
+const patternColor = "#c9b6f5";
+const patternNames = { D: "데칼", G: "그림자", T: "그림패턴", DG: "DG", BL: "알패턴" };
 const roadWidth = 24;
 
 function useTn999Pattern() {
@@ -53,10 +53,11 @@ function useTn999Pattern() {
 function Tn999Road({ road }) {
   const [showRounds, setShowRounds] = useState(false);
   const { minimum, status, save, retry } = useTn999Pattern();
-  const pattern = minimum ? road.patterns?.[minimum] : null;
-  const highlighted = new Set(pattern?.rounds);
-  const decal = new Set(road.patterns?.decal);
-  const shadow = new Set(road.patterns?.shadow);
+  const patterns = road.patterns;
+  const matches = { D: patterns?.D, G: patterns?.G, DG: patterns?.DG, ...patterns?.[minimum] };
+  const active = Object.keys(patternNames).filter(code => matches[code]?.length);
+  const decal = new Set(patterns?.decal);
+  const shadow = new Set(patterns?.shadow);
   const viewport = useRef(null);
   const lowerColumns = Math.max(roadWidth, road.columns - roadWidth);
   useEffect(() => {
@@ -71,6 +72,17 @@ function Tn999Road({ road }) {
       <span>발동 : <span style={{ color: "#b266ff" }}>{road.strategy || "—"}</span></span>
       <span style={{ color: "#00b765" }}>초록점 픽 <PickBadge value={road.pick || "N"} /></span>
       <span style={{ color: "#ffcf00" }}>황점 픽 <PickBadge value={road.yellow_pick || "N"} /></span>
+      <Box role="group" aria-label="TN 패턴 감지" sx={{ display: "flex", gap: "3px" }}>
+        {Object.entries(patternNames).map(([code, name]) => {
+          const detected = active.includes(code);
+          const title = name + (detected ? " 감지" : " 미감지");
+          return <Box key={code} component="span" role="img" aria-label={title} title={title}
+            sx={{ display: "grid", placeItems: "center", minWidth: 22, px: "3px", height: 22,
+              boxSizing: "border-box", fontSize: 12, borderRadius: "3px", border: "1px solid",
+              borderColor: detected ? patternColor : "#626975", bgcolor: detected ? patternColor : "#171a20",
+              color: detected ? "#21123b" : "#abb2bf" }}>{code}</Box>;
+        })}
+      </Box>
       <Box role="group" aria-label="TN 빅로드 패턴" sx={{ display: "flex", gap: 1, ml: "auto" }}>
         {[3, 4].map(size => (
           <Box component="label" key={size} sx={{ display: "flex", alignItems: "center", gap: 0.25,
@@ -97,22 +109,27 @@ function Tn999Road({ road }) {
     </Box>}
     {[roadWidth, lowerColumns].map((columns, index) => {
       const offset = index * roadWidth;
+      const marks = road.marks.filter(mark => mark.col >= offset && mark.col < offset + columns);
       return <Box key={offset} ref={offset ? viewport : null} sx={{ overflowX: "auto", mt: offset ? 0.75 : 0 }}>
-        <Box sx={{ display: "grid", width: "max-content", gridTemplateColumns: `repeat(${columns}, 30px)`,
+        <Box sx={{ position: "relative", display: "grid", width: "max-content", gridTemplateColumns: `repeat(${columns}, 30px)`,
           gridTemplateRows: "repeat(6, 25px)", placeItems: "center", borderRight: "1px solid #999",
           borderBottom: "1px solid #999", backgroundSize: "30px 25px",
           backgroundImage: "linear-gradient(#999 1px, transparent 1px), linear-gradient(90deg, #999 1px, transparent 1px)" }}>
-          {road.marks.filter(mark => mark.col >= offset && mark.col < offset + columns).map(({ row, col, round, side, strategy, result }) => {
+          {patterns?.guide_row && marks.length > 0 && <Box aria-hidden="true" sx={{
+            position: "absolute", top: patterns.guide_row * 25 - 1, left: 0, right: 0,
+            borderTop: "3px dashed #fff", zIndex: 1, pointerEvents: "none",
+          }} />}
+          {marks.map(({ row, col, round, side, strategy, result }) => {
             const label = showRounds ? round : strategy;
-            const kind = highlighted.has(round) ? pattern.kind : null;
+            const names = active.filter(code => matches[code].includes(round)).map(code => patternNames[code]);
             const isDecal = decal.has(round);
             const isShadow = shadow.has(round);
             const title = [`${round}회`, side, strategy, result && (result === "hit" ? "적중" : "미적중"),
-              isDecal && "데칼 축", isShadow && "그림자 축", patternNames[kind]].filter(Boolean).join(" · ");
+              isDecal && "데칼 축", isShadow && "그림자 축", ...names].filter(Boolean).join(" · ");
             return <Box key={round} role="img" aria-label={title} title={title} sx={{
               gridRow: row + 1, gridColumn: col - offset + 1, position: "relative",
               width: 29, height: 24, justifySelf: "end", alignSelf: "end",
-              display: "grid", placeItems: "center", bgcolor: patternColors[kind],
+              display: "grid", placeItems: "center", bgcolor: names.length ? patternColor : undefined,
               "&::after": isDecal || isShadow ? {
                 content: '""', position: "absolute", bottom: 0, left: 0,
                 borderBottom: "12px solid #ff9140", borderRight: "8px solid transparent",
