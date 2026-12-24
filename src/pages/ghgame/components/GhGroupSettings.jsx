@@ -70,7 +70,7 @@ function GradeConditions({ name, form, board }) {
   </div>;
 }
 
-function PickRules({ name, board, form, fixed = false }) {
+function PickRules({ name, board, form }) {
   return <div className={styles.rules}>
     <strong>{name} 승률 최하위 조건</strong>
     {["", "_2"].map((suffix, i) => {
@@ -84,7 +84,7 @@ function PickRules({ name, board, form, fixed = false }) {
         {count("sum_rows", "합계")}
         <span>도달 시 정픽 승률 최하위</span>
         {count("lowest_rows", "승률 최하위 개수")}
-        <span>개를 {fixed && board === 10 ? "정픽" : "발동픽 Z"}</span>
+        <span>개를 발동픽 Z</span>
       </div>;
     })}
   </div>;
@@ -151,7 +151,7 @@ export default function GhGroupSettings({ label, blocked }) {
             </div>
           </Panel>
           <Panel name={fixed} form={fixedForm}
-            description={`1번~${board}번 통합, ${isSix ? "정픽" : "Z픽"} 고정 배팅`}>
+            description={`1번~${board}번 통합, 정픽 고정 배팅`}>
             <BasicFields name={fixed} form={fixedForm} fixed />
             <div className={styles.returns}>
               {fiveSteps.slice(1).map(step => <label key={step}>
@@ -163,7 +163,7 @@ export default function GhGroupSettings({ label, blocked }) {
           </Panel>
           <GradeConditions name={group} form={gForm} board={board} />
           <div className={styles.generalRules}><PickRules name={group} board={board} form={gForm} /></div>
-          <PickRules name={fixed} board={board} form={fixedForm} fixed />
+          <PickRules name={fixed} board={board} form={fixedForm} />
         </fieldset>
         <Box sx={{ fontSize: 12, mt: 2, color: "#505965", lineHeight: 1.7 }}>
           금액은 0.1P 단위입니다. 목표획득은 누적 순이익 기준이며, 0P 또는 미입력이면 제한이 없습니다.
