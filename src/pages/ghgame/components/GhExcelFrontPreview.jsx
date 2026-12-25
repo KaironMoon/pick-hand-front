@@ -214,9 +214,13 @@ export function GhExcelPickFilters({ pickSourceController, wildStrengths = [] })
       </Box>
     </Box>
     <Box sx={{ gridColumn: "1 / -1", display: "grid", gridTemplateColumns: "repeat(10, minmax(0, 1fr))", columnGap: 0.5 }}>
-      {["", "", ...additionalFilters].map((label, index) => selectableFilters.includes(label) ? strategyCheck(label) :
-        <PreviewCheck key={index} label={label}
-          ariaLabel={label || `미지정 픽 ${index + 1}`} checked={false} disabled />)}
+      <Box sx={{ gridColumn: "span 2", display: "flex" }}
+        title="신규 게임부터 적용 · B7·P7 발동 후 대기와 2J·3J 3연패 후 대기를 해제합니다.">
+        <PreviewCheck label="연속발동" ariaLabel="연속발동" checked={settings?.continuous_trigger === true}
+          disabled={pickSourceController.recentUnavailable || settings?.source !== "TN999"}
+          onChange={event => save({ action: "continuous_trigger", continuous_trigger: event.target.checked })} />
+      </Box>
+      {additionalFilters.map(strategyCheck)}
     </Box>
   </Box>;
 }

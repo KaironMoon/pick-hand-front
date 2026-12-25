@@ -31,14 +31,14 @@ export function useGhSlotPickSource({ slotNo, gameId, gameStatus, roundCount, au
   const recentUnavailable = replaying || disabled || loading || saving || !settings;
   const unavailable = recentUnavailable || playing;
   const save = async (request) => {
-    const editableDuringPlay = ["pickup", "recent_stop", "line_keep"].includes(request.action);
+    const editableDuringPlay = ["pickup", "recent_stop", "line_keep", "continuous_trigger"].includes(request.action);
     if ((editableDuringPlay ? recentUnavailable : unavailable) || savingRef.current) return false;
     savingRef.current = true;
     setSaving(true);
     try {
       const { data } = await apiCaller.put(url, request);
       setLoaded({ url, data });
-      if (!["lock", "unlock"].includes(request.action)) await onSaved?.();
+      if (!["lock", "unlock", "continuous_trigger"].includes(request.action)) await onSaved?.();
       return true;
     } catch (error) {
       const detail = error.response?.data?.detail;
