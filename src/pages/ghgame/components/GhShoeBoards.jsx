@@ -4,13 +4,15 @@ import { Box } from "@mui/material";
 import { GH_GAMES_API } from "@/constants/api-url";
 import apiCaller from "@/services/api-caller";
 import { GhCircle, CELL_BG } from "./GhCircle";
+import GhTrendComparison, { TrendBoard, TrendLegend } from "./GhTrendComparison";
 import GhPatternStats from "./GhPatternStats";
 import GhTn999Preview from "./GhTn999Preview";
 
 const colors = { P: "#1976d2", B: "#d32f2f" };
 const pickColors = { B: "#F79646", P: "#99CCFF" };
 const gridStyle = {
-  display: "grid", gap: "1px", p: "1px", bgcolor: "#55606b", width: "fit-content",
+  display: "grid", gap: "1px", p: "1px", width: "fit-content",
+  "& > *": { outline: "1px solid #55606b" },
 };
 
 const sectionStyle = {
@@ -24,6 +26,11 @@ const badgeStyle = {
 
 function useComparison(board, shoe, gameId) {
   const storageKey = `gh-pattern-pick:${gameId}:${board}`;
+  const graphKey = `${storageKey}:graph`;
+  const [showGraph, setShowGraph] = useState(() => sessionStorage.getItem(graphKey) !== "off");
+  useEffect(() => {
+    sessionStorage.setItem(graphKey, showGraph ? "on" : "off");
+  }, [graphKey, showGraph]);
   const autoKey = `${storageKey}:auto-z`;
   const [autoZ, setAutoZ] = useState(() => sessionStorage.getItem(autoKey) !== null);
   const manualKey = `${storageKey}:manual-z`;
@@ -44,7 +51,8 @@ function useComparison(board, shoe, gameId) {
   const [enabled, setEnabled] = useState(true);
   const [result, setResult] = useState(null);
   useEffect(() => {
-    if ((!enabled && !showPick && !autoZ) || shoe == null || gameId == null) return;
+    // 하단 추이는 상단 표시 설정과 관계없이 갱신한다.
+    if (shoe == null || gameId == null) return;
     let active = true;
     let timer;
     async function refresh() {
@@ -69,7 +77,7 @@ function useComparison(board, shoe, gameId) {
       active = false;
       clearTimeout(timer);
     };
-  }, [board, enabled, showPick, autoZ, shoe, manualRows, storageKey, gameId]);
+  }, [board, autoZ, shoe, manualRows, storageKey, gameId]);
   const current = result && result.autoZ === autoZ && result.shoe === shoe && result.manualRows === manualRows && result.storageKey === storageKey ? result : null;
   return {
     enabled,
@@ -82,6 +90,11 @@ function useComparison(board, shoe, gameId) {
       ? rows.filter(row => row !== number) : [...rows, number]),
     togglePick: () => setShowPick(value => !value),
     summary: current?.summary,
+    showGraph,
+    toggleGraph: () => setShowGraph(value => !value),
+    trend: current?.trend,
+    stats: current?.trend_stats,
+    failed: current?.failed,
     picks: showPick ? current : null,
     current: enabled && (current || {}),
   };
@@ -111,6 +124,12 @@ function ChartHeading({ title, showRounds, onToggle, comparison, compact }) {
         bgcolor: comparison.showPick ? "#1565c0" : "#20262e" }}>
       발동픽
     </Box>
+    <Box component="button" type="button" aria-label={`${title} 그래프`}
+      aria-pressed={comparison.showGraph} onClick={comparison.toggleGraph}
+      sx={{ ...badgeStyle, cursor: "pointer", color: "#fff", border: "1px solid #74859a",
+        bgcolor: comparison.showGraph ? "#1565c0" : "#20262e" }}>
+      그래프
+    </Box>
     {summary && <Box component="span" title="전체 픽수/승수-패수 (승률)"
       aria-label={`${title} 합계 ${summary.total}픽 ${summary.wins}승 ${summary.losses}패 승률 ${summary.win_rate}%`}
       sx={{ ...badgeStyle, ml: 0.5, color: "#fff", fontVariantNumeric: "tabular-nums",
@@ -125,6 +144,7 @@ function ChartHeading({ title, showRounds, onToggle, comparison, compact }) {
         color: comparison.autoZ ? "#ffeb3b" : "#fff", bgcolor: comparison.autoZ ? "#1565c0" : "#20262e" }}>
       자동Z
     </Box>
+    {comparison.showGraph && !!comparison.trend?.length && <TrendLegend />}
   </Box>;
 }
 
@@ -154,7 +174,8 @@ function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds,
   const preview = picks?.preview?.row === number ? picks.preview : null;
   return <Box>
     <Box sx={{ display: "flex", alignItems: "center", height: 20, mb: 0.5, gap: ten ? "2px" : "4px",
-      fontSize: 11, fontWeight: 700, whiteSpace: "nowrap", color: "#edf1f5", fontVariantNumeric: "tabular-nums" }}>
+      fontSize: 11, fontWeight: 700, whiteSpace: "nowrap", color: "#edf1f5", fontVariantNumeric: "tabular-nums",
+      textShadow: "0 0 2px #000, 0 1px 2px #000", bgcolor: "#080b0fa6" }}>
       <Box sx={{ ...badgeStyle, height: 20, minWidth: ten ? 19 : 30, px: ten ? 0 : 0.5,
         bgcolor: active ? "#d32f2f" : "#282e36", color: active ? "#fff" : "#d5dce4" }}>
         {number}{!ten && "번"}
@@ -169,7 +190,8 @@ function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds,
     </Box>
     <Box data-gh-pattern-row={ten ? undefined : number - 1} role="img"
       aria-label={`${ten ? "십매 " : ""}${number}번 ${showRounds ? "회차판" : "짝대기판"}`}
-      sx={{ ...gridStyle, gridTemplateColumns: `repeat(${rows[0].length}, 16px)`, gridAutoRows: "16px" }}>
+      sx={{ ...gridStyle, ml: ten && number % 5 === 0 ? "auto" : undefined,
+        gridTemplateColumns: `repeat(${rows[0].length}, 16px)`, gridAutoRows: "16px" }}>
       {rows.flatMap((row, r) => Array.from(row, (side, c) => {
         const position = r * row.length + c;
         const predicted = preview?.position === position;
@@ -178,14 +200,15 @@ function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds,
         const usePickColor = predicted || picks?.z_rounds?.includes(round);
         const color = (usePickColor ? pickColors : colors)[direction];
         const status = picks?.statuses?.[round];
+        const background = CELL_BG[status] && controls.showGraph ? `${CELL_BG[status]}99` : CELL_BG[status];
         const caption = predicted ? "발동픽" : status === "hit" ? "적중" : status === "miss" ? "미적중" : "";
         const matched = matchedRounds?.has(round);
         const diameter = predicted || status ? 14 : 16;
         return <Box key={`${r}-${c}`} title={round ? `${round}회 · ${direction}${caption ? " · " + caption : ""}` : undefined}
-          sx={{ bgcolor: CELL_BG[status] || (matched ? "#173B73" : "#11161d"),
+          sx={{ bgcolor: background || (matched ? "#173B73" : "transparent"),
             boxShadow: predicted ? "inset 0 0 0 1px #fff" : undefined, display: "grid", placeItems: "center" }}>
           {color && (showRounds
-            ? <Box sx={{ width: diameter, height: diameter, borderRadius: "50%", bgcolor: color,
+            ? <Box sx={{ width: diameter, height: diameter, borderRadius: "50%", bgcolor: controls.showGraph ? `${color}cc` : color,
                 color: usePickColor ? "#111" : "#fff", fontSize: 10, fontWeight: 700, lineHeight: `${diameter}px`, textAlign: "center" }}>
                 {round}
               </Box>
@@ -198,17 +221,19 @@ function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds,
 
 const tenTableStyle = {
   ...gridStyle, gridTemplateRows: "repeat(10, 27px)", gridAutoColumns: "27px", gridAutoFlow: "column",
+  textShadow: "0 0 2px #000, 0 1px 2px #000",
 };
 
-function TenRoundTable({ boards }) {
+function TenRoundTable({ boards, showGraph }) {
   return (
     <Box sx={tenTableStyle}>
       {Array.from({ length: 70 }, (_, index) => {
         const round = index + 1;
         const side = boards.ten_rounds[index];
+        const background = CELL_BG[boards.ten_round_statuses?.[index]];
         return <Box key={round} title={`${round}회 ${side || "대기"}`}
           sx={{ display: "grid", placeItems: "center", fontSize: 12,
-            color: "#9aa4ae", bgcolor: CELL_BG[boards.ten_round_statuses?.[index]] || "#000" }}>
+            color: "#c5cdd6", bgcolor: background && showGraph ? `${background}99` : background || "transparent" }}>
           {side ? <GhCircle type={side} size={22} label={round} /> : round}
         </Box>;
       })}
@@ -235,7 +260,7 @@ function TenAxisTable({ cells }) {
       const label = `${round}회 ${axisLabels[status]}${side ? " " + side : ""}`;
       return <Box key={round} role="img" aria-label={label} title={label}
         sx={{ display: "grid", placeItems: "center", fontSize: 12,
-          color: "#9aa4ae", bgcolor: CELL_BG[status] || "#000" }}>
+          color: "#c5cdd6", bgcolor: CELL_BG[status] || "transparent" }}>
         {status === "pick" || status === "axis" || status === "stop"
           ? <Box sx={{ width: 22, height: 22, borderRadius: "50%", display: "grid", placeItems: "center",
               bgcolor: status === "pick" ? pickColors[side] : status === "axis" ? colors[side] : "#9e9e9e",
@@ -260,25 +285,26 @@ export default function GhShoeBoards({ boards, gameId }) {
     <Box component="section" aria-label="육매판 행별 패턴판" sx={sectionStyle}>
       <ChartHeading title="6매차트" comparison={six} showRounds={showSixRounds}
         onToggle={() => setShowSixRounds((shown) => !shown)} />
-      <Box sx={{ display: "flex", gap: 1 }}>
+      <TrendBoard trend={six.showGraph ? six.trend : null} sx={{ display: "flex", gap: 1, width: "max-content" }}>
         {boards.patterns.map((rows, index) => <PatternBoard key={index} rows={rows}
           controls={six} showRounds={showSixRounds} matchedRounds={matchedRounds}
           rounds={boards.pattern_rounds?.[index]} number={index + 1} active={boards.active_pattern === index + 1} />)}
-      </Box>
+      </TrendBoard>
     </Box>
     <Box component="section" aria-label="10매차트" sx={sectionStyle}>
       <ChartHeading title="10매차트" comparison={ten} compact showRounds={showTenRounds}
         onToggle={() => setShowTenRounds((shown) => !shown)} />
       <Box sx={{ display: "flex", gap: 1, width: "max-content" }}>
-        <TenRoundTable boards={boards} />
-        <Box aria-label="십매표 행별 패턴판" sx={{ display: "grid", minWidth: 649, columnGap: 1,
+        <TenRoundTable boards={boards} showGraph={ten.showGraph} />
+        <TrendBoard trend={ten.showGraph ? ten.trend : null} label="십매표 행별 패턴판"
+          sx={{ display: "grid", minWidth: 649, columnGap: 1,
           gridTemplateColumns: "repeat(5, max-content)", justifyContent: "space-between",
           gridTemplateRows: "auto 1fr auto", rowGap: 1 }}>
           <Box aria-hidden="true" sx={{ gridColumn: "1 / -1", gridRow: 2, border: "1px solid #55606b" }} />
           {boards.ten_patterns?.map((rows, index) => <PatternBoard key={index} ten rows={rows}
             active={boards.ten_active_pattern === index + 1} controls={ten} showRounds={showTenRounds} matchedRounds={tenMatchedRounds}
             rounds={boards.ten_pattern_rounds[index]} number={index + 1} />)}
-        </Box>
+        </TrendBoard>
         <RoundRange label="1120">
           <TenAxisTable cells={boards.ten_axis_cells.slice(0, 20)} />
         </RoundRange>
@@ -286,13 +312,14 @@ export default function GhShoeBoards({ boards, gameId }) {
           <Box sx={tenTableStyle}>
             {Array.from({ length: 20 }, (_, i) => (
               <Box key={i} sx={{ display: "grid", placeItems: "center", fontSize: 12,
-                color: "#edf1f5", bgcolor: "#000" }}>{31 + i}</Box>
+                color: "#edf1f5" }}>{31 + i}</Box>
             ))}
           </Box>
         </RoundRange>
       </Box>
     </Box>
     <GhTn999Preview road={boards.tn999_road} />
+    <GhTrendComparison six={six} ten={ten} />
     <GhPatternStats />
   </Box>;
 }

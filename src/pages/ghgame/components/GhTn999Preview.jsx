@@ -17,9 +17,13 @@ function PickBadge({ value }) {
 
 const resultColors = { hit: "#32cd32", miss: "#ffff00" };
 
-const patternColor = "#c9b6f5";
+const patternColor = code => code === "BL" ? "#80deea" : "#c9b6f5";
 const patternNames = { D: "데칼", G: "그림자", T: "그림패턴", DG: "DG", BL: "알패턴" };
-const roadWidth = 24;
+const cellSize = 22; // SVG 내부 좌표
+const maxCellPixels = 23;
+const beadCellPixels = 19;
+const baseColumns = 48;
+const roadHeight = 6 * cellSize;
 
 function useTn999Pattern() {
   const [minimum, setMinimum] = useAtom(tn999MinimumAtom);
@@ -53,22 +57,24 @@ function useTn999Pattern() {
   return { minimum, status, save, retry: () => setStatus("loading") };
 }
 
-function Tn999Road({ road }) {
+function Tn999Road({ road, columns }) {
   const [showRounds, setShowRounds] = useState(false);
   const { minimum, status, save, retry } = useTn999Pattern();
   const patterns = road.patterns;
   const matches = { D: patterns?.D, G: patterns?.G, DG: patterns?.DG, ...patterns?.[minimum] };
   const active = Object.keys(patternNames).filter(code => matches[code]?.length);
-  const decal = new Set(patterns?.decal);
-  const shadow = new Set(patterns?.shadow);
-  const viewport = useRef(null);
-  const lowerColumns = Math.max(roadWidth, road.columns - roadWidth);
+  const container = useRef(null);
+  const [boardWidth, setBoardWidth] = useState(0);
   useEffect(() => {
-    const node = viewport.current;
-    node.scrollLeft = node.scrollWidth - node.clientWidth;
-  }, [lowerColumns]);
+    const observer = new ResizeObserver(([entry]) => setBoardWidth(entry.contentRect.width));
+    observer.observe(container.current);
+    return () => observer.disconnect();
+  }, []);
+  // 양쪽 테두리를 빼고, 19px 칸에서의 구슬과 글자 크기를 유지한다.
+  const beadScale = boardWidth > columns * beadCellPixels
+    ? (columns * beadCellPixels - 2) / (boardWidth - 2) : 1;
 
-  return <Box component="section" aria-label="TN999 빅로드" sx={{ width: 721, maxWidth: "100%", flexShrink: 0 }}>
+  return <Box ref={container} component="section" aria-label="TN999 빅로드" sx={{ minWidth: 0 }}>
     <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 0.75,
       fontSize: 14, fontWeight: 700, color: "#fff", fontVariantNumeric: "tabular-nums" }}>
       <img src={tn999Title} alt="TN999" width="133" style={{ height: "auto" }} />
@@ -82,7 +88,7 @@ function Tn999Road({ road }) {
           return <Box key={code} component="span" role="img" aria-label={title} title={title}
             sx={{ display: "grid", placeItems: "center", minWidth: 22, px: "3px", height: 22,
               boxSizing: "border-box", fontSize: 12, borderRadius: "3px", border: "1px solid",
-              borderColor: detected ? patternColor : "#626975", bgcolor: detected ? patternColor : "#171a20",
+              borderColor: detected ? patternColor(code) : "#626975", bgcolor: detected ? patternColor(code) : "#171a20",
               color: detected ? "#21123b" : "#abb2bf" }}>{code}</Box>;
         })}
       </Box>
@@ -110,113 +116,96 @@ function Tn999Road({ road }) {
     {status === "saveError" && <Box role="alert" sx={{ color: "#ffb74d", mb: 1 }}>
       패턴 설정을 저장하지 못했습니다. 다시 선택해 주세요.
     </Box>}
-    {[roadWidth, lowerColumns].map((columns, index) => {
-      const offset = index * roadWidth;
-      const marks = road.marks.filter(mark => mark.col >= offset && mark.col < offset + columns);
-      return <Box key={offset} ref={offset ? viewport : null} sx={{ overflowX: "auto", mt: offset ? 0.75 : 0 }}>
-        <Box sx={{ position: "relative", display: "grid", width: "max-content", gridTemplateColumns: `repeat(${columns}, 30px)`,
-          gridTemplateRows: "repeat(6, 25px)", placeItems: "center", borderRight: "1px solid #999",
-          borderBottom: "1px solid #999", backgroundSize: "30px 25px",
-          backgroundImage: "linear-gradient(#999 1px, transparent 1px), linear-gradient(90deg, #999 1px, transparent 1px)" }}>
-          {patterns?.guide_row && marks.length > 0 && <Box aria-hidden="true" sx={{
-            position: "absolute", top: patterns.guide_row * 25 - 1, left: 0, right: 0,
-            borderTop: "3px dashed #fff", zIndex: 1, pointerEvents: "none",
-          }} />}
-          {marks.map(({ row, col, round, side, strategy, result }) => {
-            const label = showRounds ? round : strategy;
-            const codes = active.filter(code => matches[code].includes(round));
-            const isDecal = decal.has(round);
-            const isShadow = shadow.has(round);
-            const showTriangle = isDecal || isShadow || codes.some(code => code === "D" || code === "G" || code === "DG");
-            const showBackground = codes.includes("T") || codes.includes("BL");
-            const title = [`${round}회`, side, strategy, result && (result === "hit" ? "적중" : "미적중"),
-              isDecal && "데칼 축", isShadow && "그림자 축", ...codes.map(code => patternNames[code])].filter(Boolean).join(" · ");
-            return <Box key={round} role="img" aria-label={title} title={title} sx={{
-              gridRow: row + 1, gridColumn: col - offset + 1, position: "relative",
-              width: 29, height: 24, justifySelf: "end", alignSelf: "end",
-              display: "grid", placeItems: "center", bgcolor: showBackground ? patternColor : undefined,
-              "&::after": showTriangle ? {
-                content: '""', position: "absolute", bottom: 0, left: 0,
-                borderBottom: "12px solid #ff9140", borderRight: "8px solid transparent",
-              } : undefined,
-            }}>
-              <Box component="span" sx={{
-                width: 21, height: 21, borderRadius: "50%", display: "grid", placeItems: "center",
-                bgcolor: resultColors[result] || badgeColors[side], color: result ? "#080808" : "#fff",
-                fontSize: String(label ?? "").length > 2 ? 9 : 12, fontWeight: 800, lineHeight: 1,
-              }}>{label}</Box>
-            </Box>;
-          })}
-        </Box>
-      </Box>;
-    })}
+    {["T", "BL"].map(pattern => (
+      <PatternRoad key={pattern} pattern={pattern} road={road} columns={columns}
+        matches={matches} showRounds={showRounds} beadScale={beadScale} />
+    ))}
   </Box>;
 }
 
-const strategyButtons = [
-  { label: "D2H", color: "#008bcc", border: "#fff" },
-  { label: "G2H", color: "#ff421c", border: "#ffa338" },
-  { label: "DG-W", color: "#aaa", border: "#d52b00" },
-];
-
-function Tn999Record({ road }) {
-  return <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75, minHeight: 187,
-    color: "#fff", fontSize: 14, fontWeight: 700, lineHeight: "25px", fontVariantNumeric: "tabular-nums" }}>
-    <span>현재 : {road.streak || "없음"}</span>
-    <Box sx={{ display: "flex", gap: 2 }}>
-      <span>전적 : {road.total}/{road.hits}-{road.misses}</span>
-      <span>승률 : {road.win_rate}%</span>
+function PatternRoad({ pattern, road, columns, matches, showRounds, beadScale }) {
+  const patterns = road.patterns;
+  const decal = new Set(patterns?.decal);
+  const shadow = new Set(patterns?.shadow);
+  const width = columns * cellSize;
+  const codesToShow = ["D", "G", "DG", pattern];
+  return <Box sx={{ mt: 0.75 }}>
+    <Box sx={{ fontSize: 12, fontWeight: 700, color: patternColor(pattern), mb: 0.375 }}>
+      {pattern} · {patternNames[pattern]}
     </Box>
-    {road.win_runs?.length > 0 && <Box component="section" aria-label="TN999 연승 횟수"
-      sx={{ display: "grid", gridTemplateColumns: "repeat(3, max-content)", columnGap: 2,
-        rowGap: 1, fontSize: 15, fontWeight: 400 }}>
-      {road.win_runs.map(({ wins, count }) => (
-        <span key={wins} aria-label={`${wins}연승 ${count}회`}>
-          {wins}H(<strong style={{ color: "#ff421c" }}>{count}</strong>)
-        </span>
-      ))}
-    </Box>}
-    <Box sx={{ display: "flex", gap: 0.75, mt: "auto" }}>
-      {strategyButtons.map(({ label, color, border }) => (
-        <Box key={label} component="button" type="button" disabled title={label + " 준비 중"}
-          sx={{ bgcolor: "#000", color, border: "1px solid", borderColor: border, borderRadius: 0,
-            width: 48, height: 22, p: 0, fontSize: 14, fontWeight: 700, WebkitTextFillColor: color }}>
-          {label}
-        </Box>
-      ))}
-    </Box>
+    <svg viewBox={`0 0 ${width} ${roadHeight}`} width="100%"
+      style={{ display: "block", boxSizing: "border-box", border: "1px solid #777" }}
+      aria-label={`TN999 ${patternNames[pattern]} 발동 기록`}>
+      <g stroke="#777" strokeWidth="0.8">
+        {Array.from({ length: columns - 1 }, (_, i) =>
+          <path key={i} d={`M${(i + 1) * cellSize} 0v${roadHeight}`} />)}
+        {Array.from({ length: 5 }, (_, i) =>
+          <path key={i} d={`M0 ${(i + 1) * cellSize}h${width}`} />)}
+      </g>
+      {road.marks.map(({ row, col, round, side, strategy, result }) => {
+        const label = showRounds ? round : strategy;
+        const codes = codesToShow.filter(code => matches[code]?.includes(round));
+        const isDecal = decal.has(round);
+        const isShadow = shadow.has(round);
+        const showTriangle = isDecal || isShadow || codes.some(code => code !== pattern);
+        const showBackground = codes.includes(pattern);
+        const title = [`${round}회`, side, strategy, result && (result === "hit" ? "적중" : "미적중"),
+          isDecal && "데칼 축", isShadow && "그림자 축", ...codes.map(code => patternNames[code])].filter(Boolean).join(" · ");
+        return <g key={round} role="img" aria-label={title} transform={`translate(${col * cellSize} ${row * cellSize})`}>
+          <title>{title}</title>
+          {showBackground && <rect x="0.5" y="0.5" width="21" height="21" fill={patternColor(pattern)} />}
+          <g transform={`translate(11 11) scale(${beadScale})`}>
+            <circle r="9.5" fill={resultColors[result] || badgeColors[side]} />
+            <text y="0.5" textAnchor="middle" dominantBaseline="central"
+              fill={result ? "#080808" : "#fff"} fontFamily="Arial, sans-serif"
+              fontSize={String(label ?? "").length > 2 ? 8 : 11} fontWeight="bold">{label}</text>
+          </g>
+          {showTriangle && <path d="M0.5 21.5V13.5L6.5 21.5Z" fill="#ff9140"
+            stroke="#000" strokeWidth="1" strokeLinejoin="round" />}
+        </g>;
+      })}
+      {patterns?.guide_row && road.marks.length > 0 && <path
+        d={`M0 ${patterns.guide_row * cellSize}h${width}`} stroke="white" strokeWidth="2"
+        strokeDasharray="6 4" pointerEvents="none" />}
+    </svg>
   </Box>;
 }
 
 function Tn999Stats({ road }) {
   const losses = road.loss_strategies;
   const leaders = road.top_strategies;
-  return <Box sx={{ flex: "1 0 220px", maxWidth: 320 }}>
-    <Tn999Record road={road} />
-    <Box component="section" aria-label="TN999 발동픽 통계" sx={{
-      mt: 1.5, display: "grid", gridTemplateColumns: "max-content 1fr", gap: 0.75,
-      fontSize: 14, lineHeight: 1.6, color: "#fff", fontWeight: 700,
-      fontVariantNumeric: "tabular-nums", whiteSpace: "normal", wordBreak: "keep-all",
-    }}>
-      <span>최대연패</span>
-      <span>{road.max_losses ? `${road.max_losses}연패` : "없음"}</span>
-      <span>연패시 발동픽명</span>
-      <span>{losses?.length ? losses.join(", ") : "없음"}{losses?.length > 1 && " (혼재)"}</span>
-      <span>최다적중 발동픽명</span>
-      <span>{leaders?.length
-        ? `${leaders.join(", ")} (${leaders.length > 1 ? "각 " : ""}${road.top_hits}회)`
-        : "없음"}</span>
-    </Box>
+  return <Box component="section" aria-label="TN999 발동픽 통계" sx={{
+    display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.25, rowGap: 0.75, mt: 1,
+    fontSize: 12, lineHeight: 1.4, fontWeight: 700, fontVariantNumeric: "tabular-nums",
+    color: "#fff", wordBreak: "keep-all", overflowWrap: "anywhere",
+    "& > * + *": { borderLeft: "1px solid #555", pl: 1.25 },
+  }}>
+    <span>현재 {road.streak || "없음"}</span>
+    <span>전적 {road.total}/{road.hits}-{road.misses} ({road.win_rate}%)</span>
+    {road.win_runs?.length > 0 && <Box component="section" aria-label="TN999 연승 횟수"
+      sx={{ display: "flex", flexWrap: "wrap", columnGap: 1, fontWeight: 400 }}>
+      {road.win_runs.map(({ wins, count }) => (
+        <span key={wins} aria-label={`${wins}연승 ${count}회`}>
+          {wins}H(<strong style={{ color: "#ff421c" }}>{count}</strong>)
+        </span>
+      ))}
+    </Box>}
+    <span>최대연패 {road.max_losses ? `${road.max_losses}연패` : "없음"}</span>
+    <span>연패픽 {losses?.length ? losses.join(", ") : "없음"}{losses?.length > 1 && " (혼재)"}</span>
+    <span>최다적중 {leaders?.length
+      ? `${leaders.join(", ")} (${leaders.length > 1 ? "각 " : ""}${road.top_hits}회)`
+      : "없음"}</span>
   </Box>;
 }
 
 export default function GhTn999Preview({ road }) {
+  const columns = Math.max(baseColumns, road?.columns ?? 0);
   return <Box component="section" aria-label="TN999" sx={{
-    display: "flex", alignItems: "flex-start", flexWrap: "wrap", gap: 2, overflowX: "auto", p: 1.25,
-    border: "1px solid #929292", bgcolor: "#000", color: "#eee", whiteSpace: "nowrap",
+    minWidth: 0, p: 1.25, boxSizing: "content-box", maxWidth: columns * maxCellPixels,
+    border: "1px solid #929292", bgcolor: "#000", color: "#eee",
   }}>
     {road && <>
-      <Tn999Road road={road} />
+      <Tn999Road road={road} columns={columns} />
       <Tn999Stats road={road} />
     </>}
   </Box>;
