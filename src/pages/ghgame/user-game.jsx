@@ -96,7 +96,7 @@ const GH_FRONT_COLUMN_GAP = 11;
 const GH_CONTROL_WIDTH = 372;
 const GH_TIE_COLOR = "#00894d";
 
-function GoalStatusBar({ roundState, autoStatus, gameSlots, gameId, onSlotSelect, slotSelectionBlocked }) {
+function GoalStatusBar({ chartLocks, roundState, autoStatus, gameSlots, gameId, onSlotSelect, slotSelectionBlocked }) {
   const settingsBlocked = slotSelectionBlocked || autoStatus.running || gameSlots.some(slot => slot.auto_running);
   const items = buildGoalStatusItems(
     roundState?.strategy_goals,
@@ -157,7 +157,7 @@ function GoalStatusBar({ roundState, autoStatus, gameSlots, gameId, onSlotSelect
       }}>
         {["10A/10G", "6A/6G", "10-2", "16", "112", "DGT", "HZ", "TN9"].map(label =>
           ["6A/6G", "10A/10G"].includes(label)
-            ? <GhGroupSettings key={label} label={label} blocked={settingsBlocked} />
+            ? <GhGroupSettings autoZ={chartLocks.gameId === gameId && chartLocks[label.startsWith("6") ? 6 : 10]} key={label} label={label} blocked={settingsBlocked} />
             : label === "HZ"
               ? <GhHzSettings key={label} blocked={settingsBlocked} />
               : <button key={label} type="button" disabled title={label + " 준비 중"}>{label}</button>
@@ -1144,6 +1144,7 @@ export default function GhUserGamePage() {
   const [trackStreakHidden, setTrackStreakHidden] = useState({}); // {sckey: true} — 트랙 연승/연패 셀 숨김 토글
   const [betData, setBetData] = useState(null);
   const [gameId, setGameId] = useState(null);
+  const [chartLocks, setChartLocks] = useState({});
   const gameResponseGuardRef = useRef(createGameResponseGuard());
   const incrementalViewRef = useRef(createIncrementalView());
   const [queueStateRefresh] = useState(() => createStateRefreshQueue());
@@ -1928,6 +1929,12 @@ export default function GhUserGamePage() {
         setAutoError({ code: "auto_stop_failed", detail: "자동게임을 정지하지 못했습니다." });
       }
     } else {
+      if (chartLocks.gameId === gameId && (chartLocks[6] || chartLocks[10])) {
+        const boards = [6, 10].filter(n => chartLocks[n]).map(n => n + "매").join("·");
+        const guide = roundState?.shoe_boards?.shoe ? "\n이미 결과가 입력됐으니 NW로 새 게임을 만든 뒤 해제하세요." : "";
+        window.alert(boards + "차트 자동Z가 활성화되어 있습니다.\n오토플레이를 시작하려면 자동Z를 꺼주세요." + guide);
+        return;
+      }
       // 새 게임에서 시작하는 게 안전 — 진행 중인 게임이면 경고
       const hasRounds = (results?.length || 0) > 0;
       if (hasRounds) {
@@ -2725,6 +2732,7 @@ export default function GhUserGamePage() {
         )}
       </Box>
       <GoalStatusBar
+        chartLocks={chartLocks}
         roundState={roundState}
         autoStatus={autoStatus}
         gameSlots={gameSlots}
@@ -3119,7 +3127,7 @@ export default function GhUserGamePage() {
 
           {isAdmin && <>
             {gameTools}
-            <GhShoeBoards key={gameId} gameId={gameId} boards={roundState?.shoe_boards} />
+            <GhShoeBoards onAutoZ={setChartLocks} key={gameId} gameId={gameId} boards={roundState?.shoe_boards} />
             {roundState && <GhCurrentBetConditions
               config={roundStateLower?.user_options_snapshot?.config ?? config?.user_options_snapshot?.config ?? config}
               roundState={roundStateLower}

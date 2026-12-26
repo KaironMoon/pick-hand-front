@@ -109,7 +109,7 @@ function PickRules({ name, board, form }) {
   </div>;
 }
 
-export default function GhGroupSettings({ label, blocked }) {
+export default function GhGroupSettings({ label, blocked, autoZ }) {
   const isSix = label.startsWith("6");
   const board = isSix ? 6 : 10;
   const individual = board + "A";
@@ -149,7 +149,9 @@ export default function GhGroupSettings({ label, blocked }) {
   const fixedForm = fields(fixed);
   return <>
     <Box component="button" type="button"
-      aria-haspopup="dialog" onClick={() => setOpen(true)} sx={{ bgcolor: configured ? "#0e693d" : "#000", cursor: "pointer" }}>
+      aria-haspopup="dialog"
+      title={autoZ ? board + "매차트 자동Z 사용 중 · 수동 테스트 금액 설정" : undefined}
+      onClick={() => setOpen(true)} sx={{ bgcolor: configured ? "#0e693d" : "#000", cursor: "pointer" }}>
       {label}
     </Box>
     <Dialog open={open} onClose={() => persist(false)} maxWidth="xl" fullWidth
@@ -159,6 +161,9 @@ export default function GhGroupSettings({ label, blocked }) {
       } }}>
       <DialogContent sx={{ px: { xs: 1.5, sm: 3 } }}>
         {error && <Alert severity="error">{error}</Alert>}
+        {autoZ
+          ? <Alert severity="info">수동 입력·슈 복사 시 자동Z가 픽 방향을 결정합니다. 선택한 전략의 금액·단계·목표를 적용하며 전략 자체의 Z 반전은 무시합니다.</Alert>
+          : null}
         {locked && !loading && !error && <Alert severity="info">게임 중에는 설정을 변경할 수 없습니다.</Alert>}
         <fieldset disabled={disabled} className={styles.panels}>
           <Panel name={individual} form={aForm} description="번호별로 지정한 목표획득">

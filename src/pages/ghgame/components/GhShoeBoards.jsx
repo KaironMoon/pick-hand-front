@@ -35,25 +35,25 @@ function useComparison(board, shoe, gameId, setFront) {
   useEffect(() => {
     sessionStorage.setItem(graphKey, showGraph ? "on" : "off");
   }, [graphKey, showGraph]);
-  const autoKey = `${storageKey}:auto-z`;
-  const [autoZ, setAutoZ] = useState(() => sessionStorage.getItem(autoKey) !== null);
+  const [pending, setPending] = useState(null);
+  const rateKey = storageKey + ":original-rate";
+  const [original, setOriginal] = useState(() => sessionStorage.getItem(rateKey) === "on");
+  const [result, setResult] = useState(null);
+  const settings = result?.auto_z;
   const manualKey = `${storageKey}:manual-z`;
   const [manualRows, setManualRows] = useState(() => {
     const saved = sessionStorage.getItem(manualKey);
     return saved ? saved.split(",").map(Number) : [];
   });
   useEffect(() => {
-    if (autoZ) {
-      sessionStorage.setItem(autoKey, "on");
-      sessionStorage.setItem(manualKey, manualRows.join(","));
-    } else {
-      sessionStorage.removeItem(autoKey);
-      sessionStorage.removeItem(manualKey);
-    }
-  }, [autoKey, manualKey, autoZ, manualRows]);
+    if (settings?.enabled) sessionStorage.setItem(manualKey, manualRows.join(","));
+    else if (settings) sessionStorage.removeItem(manualKey);
+  }, [manualKey, settings, manualRows]);
+  useEffect(() => {
+    sessionStorage.setItem(rateKey, original ? "on" : "off");
+  }, [original, rateKey]);
   const [showPick, setShowPick] = useState(true);
   const [enabled, setEnabled] = useState(true);
-  const [result, setResult] = useState(null);
   useEffect(() => {
     // 그래프와 발동픽의 표시 여부와 관계없이 이력을 갱신한다.
     if (shoe == null || gameId == null) return;
@@ -61,16 +61,22 @@ function useComparison(board, shoe, gameId, setFront) {
     let timer;
     async function refresh() {
       try {
-        if (!document.hidden) {
+        if (pending || !document.hidden) {
           const { data } = await apiCaller.post(GH_GAMES_API.PATTERN_COMPARE, {
-            game_id: gameId, board, shoe, z_rows: manualRows, auto_z: autoZ,
+            game_id: gameId, board, shoe, z_rows: manualRows, auto_z: pending,
           });
           if (active) {
-            setResult({ ...data, shoe, manualRows, storageKey, autoZ });
+            setResult({ ...data, shoe, manualRows, storageKey });
           }
         }
       } catch {
-        if (active) setResult(previous => ({ shoe, manualRows, storageKey, autoZ, failed: true, strategies: previous?.strategies }));
+        if (active) {
+          if (pending) window.alert("자동Z 설정을 저장하지 못했습니다. 첫 결과 입력 전에만 변경할 수 있습니다.");
+          setResult(previous => ({ shoe, manualRows, storageKey, failed: true,
+            auto_z: previous?.auto_z, strategies: previous?.strategies }));
+        }
+      } finally {
+        if (active && pending) setPending(null);
       }
       if (active) timer = setTimeout(refresh, 10000);
     }
@@ -79,11 +85,14 @@ function useComparison(board, shoe, gameId, setFront) {
       active = false;
       clearTimeout(timer);
     };
-  }, [board, autoZ, shoe, manualRows, storageKey, gameId]);
-  const current = result && result.autoZ === autoZ && result.shoe === shoe && result.manualRows === manualRows && result.storageKey === storageKey ? result : null;
+  }, [board, pending, shoe, manualRows, storageKey, gameId]);
+  const current = result && result.shoe === shoe && result.manualRows === manualRows && result.storageKey === storageKey ? result : null;
   const strategies = result?.storageKey === storageKey ? result.strategies : null;
   const locked = Boolean(strategies?.length);
-  const lockReason = locked ? `${strategies.join(" · ")} 전략 사용 중에는 수동 Z와 자동Z를 설정할 수 없습니다. 전략의 합산 방향에 따라 Z가 적용됩니다.` : "";
+  const autoZ = Boolean(settings?.enabled);
+  const autoLock = current?.auto_z_editable === false ? "자동Z는 게임 시작 시 첫 결과 입력 전에만 설정할 수 있습니다." : "";
+  const lockReason = locked ? (autoZ ? "자동Z가 방향을 결정하고 선택한 전략의 금액을 적용합니다. 수동 Z는 설정할 수 없습니다."
+    : `${strategies.join(" · ")} 전략 사용 중에는 수동 Z를 설정할 수 없습니다. 전략의 합산 방향에 따라 Z가 적용됩니다.`) : "";
   function changeZ(change) {
     if (locked) return window.alert(lockReason);
     if (current && !current.failed) change();
@@ -96,12 +105,19 @@ function useComparison(board, shoe, gameId, setFront) {
     lockReason,
     zUnavailable: locked || !current || current.failed,
     zRows: current?.z_rows ?? (locked ? [] : manualRows),
-    autoZ: !locked && autoZ,
-    toggleAutoZ: () => changeZ(() => setAutoZ(value => !value)),
+    autoZ, autoLock, settings, original, setOriginal,
+    saving: Boolean(pending) || !current?.auto_z_editable,
+    updateAuto: patch => {
+      if (autoLock) return window.alert(autoLock);
+      if (!pending && current?.auto_z_editable) setPending({ ...settings, ...patch });
+    },
     toggleZ: number => changeZ(() => setManualRows(rows => current.z_rows.includes(number)
       ? rows.filter(row => row !== number) : [...rows, number])),
     togglePick: () => setShowPick(value => !value),
     summary: current?.summary,
+    greenPick: current?.green_pick,
+    yellowPick: current?.yellow_pick,
+    loading: !current,
     showGraph,
     toggleGraph: () => {
       if (!showGraph) setFront(board);
@@ -115,12 +131,23 @@ function useComparison(board, shoe, gameId, setFront) {
   };
 }
 
+function ChartPick({ label, color, side, comparison }) {
+  const pending = comparison.failed ? "조회 실패" : comparison.loading ? "조회 중" : null;
+  return <Box component="span" title={pending || label} sx={{ ...badgeStyle, color, gap: 0.5, px: 0 }}>
+    {label}
+    <Box component="span" sx={{ display: "inline-grid", placeItems: "center", width: 22, height: 22,
+      borderRadius: "4px", color: "#fff", bgcolor: colors[side] || "#595959", fontWeight: 800 }}>
+      {pending ? "—" : side || "N"}
+    </Box>
+  </Box>;
+}
+
 function ChartHeading({ title, showRounds, onToggle, comparison, compact }) {
   const { summary } = comparison;
   const pick = comparison.picks?.preview?.side;
   const pickTitle = !comparison.showPick ? "표시 꺼짐" : comparison.picks?.failed ? "조회 실패"
     : !comparison.picks ? "조회 중" : pick || "대기";
-  return <Box sx={{ display: "flex", gap: compact ? "3px" : 0.5, mb: 1, whiteSpace: "nowrap",
+  return <Box sx={{ display: "flex", flexWrap: "wrap", gap: compact ? "3px" : 0.5, mb: 1, whiteSpace: "nowrap",
     "& > *": compact ? { px: "3px", fontSize: 11 } : { px: 0.75 } }}>
     <Box component="h3" sx={{ ...badgeStyle, m: 0, color: "#fff", bgcolor: "#ad4037" }}>{title}</Box>
     {comparison.strategy && <Box component="span" title={comparison.lockReason}
@@ -155,22 +182,42 @@ function ChartHeading({ title, showRounds, onToggle, comparison, compact }) {
       전체 : {summary.total}/{summary.wins}-{summary.losses} ({summary.win_rate}%)
     </Box>}
     <Box component="button" type="button" aria-label={`${title} 자동Z`}
-      aria-pressed={comparison.autoZ} onClick={comparison.toggleAutoZ}
-      aria-disabled={comparison.zUnavailable}
-      title={comparison.lockReason || "정픽 승률 33% 미만에서 자동Z 발동, 33% 이상에서 자동 복귀"}
-      sx={{ ...badgeStyle, cursor: comparison.lockReason ? "not-allowed" : "pointer", border: "1px solid #74859a",
+      aria-pressed={comparison.autoZ} onClick={() => comparison.updateAuto({ enabled: !comparison.autoZ })}
+      aria-disabled={comparison.saving}
+      title={comparison.autoLock || "상단 전략보다 우선합니다. 타이 제외 전체 결과 수가 설정한 볼 수에 도달하면 번호별 정픽 승률이 기준 이하일 때 반전"}
+      sx={{ ...badgeStyle, cursor: comparison.saving ? "not-allowed" : "pointer", border: "1px solid #74859a",
         color: comparison.autoZ ? "#ffeb3b" : "#fff", bgcolor: comparison.autoZ ? "#1565c0" : "#20262e" }}>
       자동Z
+    </Box>
+    {comparison.autoZ && <Box sx={{ ...badgeStyle, gap: 0.5, color: "#fff",
+      "& select": { bgcolor: "#20262e", color: "inherit", border: "1px solid #74859a", borderRadius: 1 } }}>
+      <select aria-label={title + " 자동Z 승률"} value={comparison.settings.rate} disabled={comparison.saving}
+        onChange={e => comparison.updateAuto({ rate: Number(e.target.value) })}>
+        {Array.from({ length: 101 }, (_, n) => <option key={n} value={n}>{n}</option>)}
+      </select>% 이하
+      <select aria-label={title + " 자동Z 시작 볼"} value={comparison.settings.balls} disabled={comparison.saving}
+        onChange={e => comparison.updateAuto({ balls: Number(e.target.value) })}>
+        {[3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
+      </select>볼부터
+    </Box>}
+    <Box component="label" title="체크하면 Z 반전을 포함한 번호별 승률을 표시합니다."
+      sx={{ ...badgeStyle, color: "#fff", cursor: "pointer" }}>
+      <input type="checkbox" aria-label={title + " 오리지널 승률"} checked={comparison.original}
+        onChange={e => comparison.setOriginal(e.target.checked)} />오리지널 승률
+    </Box>
+    <Box sx={{ display: "inline-flex", gap: 1, alignItems: "center" }}>
+      <ChartPick label="초록점 픽" color="#00b765" side={comparison.greenPick} comparison={comparison} />
+      <ChartPick label="황점 픽" color="#ffcf00" side={comparison.yellowPick} comparison={comparison} />
     </Box>
   </Box>;
 }
 
-function ComparisonCounts({ comparison, number, ten }) {
+function ComparisonCounts({ comparison, number, ten, original }) {
   if (comparison.failed) return <span>조회 실패</span>;
   if (!comparison.rows) return <span>…</span>;
   const counts = comparison.rows[number - 1] ?? { total: 0, p: 0, b: 0 };
   const step = comparison.steps?.[number - 1];
-  const rate = comparison.win_rates?.[number - 1];
+  const rate = (original ? comparison.actual_win_rates : comparison.win_rates)?.[number - 1];
   const wins = comparison.wins?.[number - 1];
   return <>
     {!ten && <span title="발동 건수">{counts.total}</span>}
@@ -180,7 +227,7 @@ function ComparisonCounts({ comparison, number, ten }) {
       style={{ color: step === 1 ? "#edf1f5" : "#ffb74d" }}>{step}S</span>}
     {wins != null && <span title={`${number}번 누적 적중 횟수`}
       style={{ color: "#69e99f" }}>{wins}W</span>}
-    {rate != null && <span title={`${number}번 정픽 승률`} style={{ color: "#fff" }}>{rate}%</span>}
+    {rate != null && <span title={`${number}번 ${original ? "Z 포함" : "정픽"} 승률`} style={{ color: "#fff" }}>{rate}%</span>}
   </>;
 }
 
@@ -204,7 +251,7 @@ function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds,
           color: "#fff", border: "1px solid #74859a", bgcolor: reversed ? "#1565c0" : "#20262e" }}>
         Z
       </Box>
-      {comparison && <ComparisonCounts comparison={comparison} number={number} ten={ten} />}
+      {comparison && <ComparisonCounts original={controls.original} comparison={comparison} number={number} ten={ten} />}
     </Box>
     <Box data-gh-pattern-row={ten ? undefined : number - 1} role="img"
       aria-label={`${ten ? "십매 " : ""}${number}번 ${showRounds ? "회차판" : "짝대기판"}`}
@@ -216,8 +263,7 @@ function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds,
         const round = predicted ? preview.round : rounds?.[position];
         const direction = predicted ? preview.side : side;
         const isZ = predicted ? reversed : picks?.z_rounds?.includes(round);
-        const usePickColor = predicted || isZ;
-        const color = (usePickColor ? pickColors : colors)[direction];
+        const color = (isZ ? pickColors : colors)[direction];
         const status = picks?.statuses?.[round];
         const background = CELL_BG[status];
         const caption = predicted ? "발동픽" : status === "hit" ? "적중" : status === "miss" ? "미적중" : "";
@@ -228,7 +274,7 @@ function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds,
             boxShadow: predicted ? "inset 0 0 0 1px #fff" : undefined, display: "grid", placeItems: "center" }}>
           {color && (showRounds
             ? <Box sx={{ width: diameter, height: diameter, borderRadius: "50%", bgcolor: color,
-                color: usePickColor ? "#111" : "#fff", fontSize: 10, fontWeight: 700, lineHeight: `${diameter}px`, textAlign: "center" }}>
+                color: isZ ? "#111" : "#fff", fontSize: 10, fontWeight: 700, lineHeight: `${diameter}px`, textAlign: "center" }}>
                 {round}
               </Box>
             : <Box sx={{ width: 17, height: 4, bgcolor: color, transform: "rotate(-40deg)" }} />)}
@@ -292,12 +338,15 @@ function TenAxisTable({ cells }) {
   </Box>;
 }
 
-export default function GhShoeBoards({ boards, gameId }) {
+export default function GhShoeBoards({ boards, gameId, onAutoZ }) {
   const [showSixRounds, setShowSixRounds] = useState(true);
   const [showTenRounds, setShowTenRounds] = useState(true);
   const [front, setFront] = useState(10);
   const six = useComparison(6, boards?.shoe, gameId, setFront);
   const ten = useComparison(10, boards?.shoe, gameId, setFront);
+  useEffect(() => {
+    onAutoZ({ gameId, 6: six.autoZ, 10: ten.autoZ });
+  }, [onAutoZ, gameId, six.autoZ, ten.autoZ]);
   if (!boards) return null;
   const matchedRounds = new Set(boards.matched_pattern_rounds);
   const tenMatchedRounds = new Set(boards.ten_matched_pattern_rounds);
