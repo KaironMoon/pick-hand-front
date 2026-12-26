@@ -63,7 +63,7 @@ function TrendPanel({ board, comparison, scale, selected, onSelect }) {
   }
   return <Box component="section" aria-label={`${board}매 추이`} sx={{ pt: 1, borderTop: "1px solid #303b47" }}>
     <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, mb: 1 }}>
-      <strong style={{ fontSize: 14 }}>{board}매</strong>
+      <strong style={{ fontSize: 14 }}>{board}매{comparison.strategy && ` · ${comparison.strategy}`}</strong>
       {stats && <span style={{ color: "#bac6d2" }}>최대 {stats.max_wins}연승 · {stats.max_losses}연패</span>}
       <Box sx={{ ml: "auto", display: "flex", gap: 1, fontWeight: 700 }}>
         {last && <>

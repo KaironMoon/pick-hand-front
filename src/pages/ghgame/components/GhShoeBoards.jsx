@@ -58,17 +58,15 @@ function useComparison(board, shoe, gameId) {
     async function refresh() {
       try {
         if (!document.hidden) {
-          const snapshot = sessionStorage.getItem(storageKey);
-          const { data } = await apiCaller.get(GH_GAMES_API.PATTERN_COMPARE, {
-            board, shoe, snapshot, z_rows: manualRows.join(","), auto_z: autoZ,
+          const { data } = await apiCaller.post(GH_GAMES_API.PATTERN_COMPARE, {
+            game_id: gameId, board, shoe, z_rows: manualRows, auto_z: autoZ,
           });
           if (active) {
-            sessionStorage.setItem(storageKey, data.snapshot);
             setResult({ ...data, shoe, manualRows, storageKey, autoZ });
           }
         }
       } catch {
-        if (active) setResult({ shoe, manualRows, storageKey, autoZ, failed: true });
+        if (active) setResult(previous => ({ shoe, manualRows, storageKey, autoZ, failed: true, strategies: previous?.strategies }));
       }
       if (active) timer = setTimeout(refresh, 10000);
     }
@@ -79,15 +77,25 @@ function useComparison(board, shoe, gameId) {
     };
   }, [board, autoZ, shoe, manualRows, storageKey, gameId]);
   const current = result && result.autoZ === autoZ && result.shoe === shoe && result.manualRows === manualRows && result.storageKey === storageKey ? result : null;
+  const strategies = result?.storageKey === storageKey ? result.strategies : null;
+  const locked = Boolean(strategies?.length);
+  const lockReason = locked ? `${strategies.join(" · ")} 전략 사용 중에는 수동 Z와 자동Z를 설정할 수 없습니다. 전략의 합산 방향에 따라 Z가 적용됩니다.` : "";
+  function changeZ(change) {
+    if (locked) return window.alert(lockReason);
+    if (current && !current.failed) change();
+  }
   return {
     enabled,
     toggle: () => setEnabled(value => !value),
     showPick,
-    zRows: current?.z_rows ?? manualRows,
-    autoZ,
-    toggleAutoZ: () => setAutoZ(value => !value),
-    toggleZ: number => setManualRows(rows => (current?.z_rows ?? rows).includes(number)
-      ? rows.filter(row => row !== number) : [...rows, number]),
+    strategy: locked ? strategies.join(" + ") : "",
+    lockReason,
+    zUnavailable: locked || !current || current.failed,
+    zRows: current?.z_rows ?? (locked ? [] : manualRows),
+    autoZ: !locked && autoZ,
+    toggleAutoZ: () => changeZ(() => setAutoZ(value => !value)),
+    toggleZ: number => changeZ(() => setManualRows(rows => current.z_rows.includes(number)
+      ? rows.filter(row => row !== number) : [...rows, number])),
     togglePick: () => setShowPick(value => !value),
     summary: current?.summary,
     showGraph,
@@ -108,6 +116,8 @@ function ChartHeading({ title, showRounds, onToggle, comparison, compact }) {
   return <Box sx={{ display: "flex", gap: compact ? "3px" : 0.5, mb: 1, whiteSpace: "nowrap",
     "& > *": compact ? { px: "3px", fontSize: 11 } : { px: 0.75 } }}>
     <Box component="h3" sx={{ ...badgeStyle, m: 0, color: "#fff", bgcolor: "#ad4037" }}>{title}</Box>
+    {comparison.strategy && <Box component="span" title={comparison.lockReason}
+      sx={{ ...badgeStyle, color: "#fff", bgcolor: "#174d40" }}>{comparison.strategy}</Box>}
     <Box component="button" type="button" aria-pressed={comparison.enabled} onClick={comparison.toggle}
       sx={{ ...badgeStyle, cursor: "pointer", color: "#fff", border: "1px solid #74859a",
         bgcolor: comparison.enabled ? "#1565c0" : "#20262e" }}>
@@ -139,8 +149,9 @@ function ChartHeading({ title, showRounds, onToggle, comparison, compact }) {
     </Box>}
     <Box component="button" type="button" aria-label={`${title} 자동Z`}
       aria-pressed={comparison.autoZ} onClick={comparison.toggleAutoZ}
-      title="정픽 승률 33% 미만에서 자동Z 발동, 33% 이상에서 자동 복귀"
-      sx={{ ...badgeStyle, cursor: "pointer", border: "1px solid #74859a",
+      aria-disabled={comparison.zUnavailable}
+      title={comparison.lockReason || "정픽 승률 33% 미만에서 자동Z 발동, 33% 이상에서 자동 복귀"}
+      sx={{ ...badgeStyle, cursor: comparison.lockReason ? "not-allowed" : "pointer", border: "1px solid #74859a",
         color: comparison.autoZ ? "#ffeb3b" : "#fff", bgcolor: comparison.autoZ ? "#1565c0" : "#20262e" }}>
       자동Z
     </Box>
@@ -180,9 +191,10 @@ function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds,
         bgcolor: active ? "#d32f2f" : "#282e36", color: active ? "#fff" : "#d5dce4" }}>
         {number}{!ten && "번"}
       </Box>
-      <Box component="button" type="button" aria-label={label} title={label}
+      <Box component="button" type="button" aria-label={label}
+        aria-disabled={controls.zUnavailable} title={controls.lockReason || label}
         aria-pressed={reversed} onClick={() => toggleZ(number)}
-        sx={{ ...badgeStyle, height: 20, width: 20, px: 0, fontSize: 11, cursor: "pointer",
+        sx={{ ...badgeStyle, height: 20, width: 20, px: 0, fontSize: 11, cursor: controls.lockReason ? "not-allowed" : "pointer",
           color: "#fff", border: "1px solid #74859a", bgcolor: reversed ? "#1565c0" : "#20262e" }}>
         Z
       </Box>
@@ -197,14 +209,15 @@ function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds,
         const predicted = preview?.position === position;
         const round = predicted ? preview.round : rounds?.[position];
         const direction = predicted ? preview.side : side;
-        const usePickColor = predicted || picks?.z_rounds?.includes(round);
+        const isZ = predicted ? reversed : picks?.z_rounds?.includes(round);
+        const usePickColor = predicted || isZ;
         const color = (usePickColor ? pickColors : colors)[direction];
         const status = picks?.statuses?.[round];
         const background = CELL_BG[status] && controls.showGraph ? `${CELL_BG[status]}99` : CELL_BG[status];
         const caption = predicted ? "발동픽" : status === "hit" ? "적중" : status === "miss" ? "미적중" : "";
         const matched = matchedRounds?.has(round);
         const diameter = predicted || status ? 14 : 16;
-        return <Box key={`${r}-${c}`} title={round ? `${round}회 · ${direction}${caption ? " · " + caption : ""}` : undefined}
+        return <Box key={`${r}-${c}`} title={round ? `${round}회 · ${direction}${isZ ? " · Z" : ""}${caption ? " · " + caption : ""}` : undefined}
           sx={{ bgcolor: background || (matched ? "#173B73" : "transparent"),
             boxShadow: predicted ? "inset 0 0 0 1px #fff" : undefined, display: "grid", placeItems: "center" }}>
           {color && (showRounds
