@@ -3,7 +3,7 @@ import { GH_GAMES_API } from "@/constants/api-url";
 import useGhStrategySettings from "./useGhStrategySettings";
 
 const endpoint = GH_GAMES_API.HZ_SETTINGS;
-const assists = ["AS1", "AS2", "AS3", "AS4", "AS5"];
+const assists = ["AS1", "AS2", "AS3"];
 const patterns = ["초초황황초 → 초", "초황초황 → 초", "초초초황황황 → 초", "초초초초황황황 → 황",
   "초초초황초초초황 → 초", "초초초초황초초초 → 초", "초초초황황초초초 → 황"];
 
@@ -81,7 +81,7 @@ function HzFields({ name, value, onChange, disabled }) {
               checked={value.assists?.[i] === as} onChange={event => {
                 const next = [...(value.assists || [])];
                 next[i] = event.target.checked ? as : null;
-                set("assists", next);
+                onChange({ ...value, assists: next, assist_version: 2 });
               }} />{as}
           </label>)}
         </Box>
@@ -125,15 +125,15 @@ export default function GhHzSettings({ blocked }) {
           gap: 2, mt: 2, borderTop: "1px solid #ddd", pt: 1.5, fontSize: 13, lineHeight: 1.9 }}>
           <Box sx={{ color: "#145bd1" }}>
             <strong>미적중 후 어시스트 · 단계별 하나 선택</strong>
-            <div>AS1&emsp;초록점이 나오면 초록점픽</div>
-            <div>AS2&emsp;4볼 이상 최장 그림패턴(같은 색 순서)의 다음 색 중 다수 선택</div>
-            <div style={{ paddingLeft: 42 }}>일치가 없거나 동률이면 알패턴(반전)의 다음 색을 뒤집어 비교합니다. 우세한 색이 없으면 대기합니다.</div>
-            <div>AS3&emsp;지정 패턴에 따라 진입하며 반전 패턴은 픽도 반전</div>
-            <div>AS4&emsp;황점이 나오면 황점픽</div>
-            <div>AS5&emsp;한 줄에서 초록점 3개가 완성되면 한 번만 황점픽</div>
+            <div>AS1&emsp;새 점과 같은 색으로 픽 (초록점 → 초록점픽, 황점 → 황점픽)</div>
+            <div>AS2&emsp;그림·알패턴과 지정·대칭 패턴을 함께 판정</div>
+            <div style={{ paddingLeft: 42 }}>한쪽만 픽하거나 양쪽이 같으면 해당 색으로 진입하고, 서로 다르거나 둘 다 픽이 없으면 대기합니다.</div>
+            <div style={{ paddingLeft: 42 }}>4볼 이상 최장 그림패턴(같은 색 순서)의 다음 색 중 다수 선택</div>
+            <div style={{ paddingLeft: 42 }}>일치가 없거나 동률이면 알패턴(반전)의 다음 색을 뒤집어 비교합니다. 우세한 색이 없으면 그림·알패턴은 픽이 없습니다.</div>
+            <div>AS3&emsp;한 줄에서 초록점 3개가 완성되면 한 번만 황점픽</div>
           </Box>
           <Box sx={{ color: "#71419c" }}>
-            <strong>AS3 지정 패턴 · 1~7번은 줄 첫 공부터 비교하고 완성 즉시 판정</strong>
+            <strong>AS2 지정 패턴 · 1~7번은 줄 첫 공부터 비교하고 완성 즉시 판정 (반전 패턴은 픽도 반전)</strong>
             <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(185px, 1fr))" }}>
               {patterns.map((pattern, i) => <div key={pattern}>{i + 1}. {Array.from(pattern, (c, j) =>
                 <span key={j} style={{ color: c === "초" ? "#00833a" : c === "황" ? "#b65c00" : "inherit" }}>{c}</span>)}</div>)}
@@ -143,7 +143,7 @@ export default function GhHzSettings({ blocked }) {
           </Box>
         </Box>
         <Box sx={{ fontSize: 12, mt: 2, color: "#505965", lineHeight: 1.7 }}>
-          AS1·AS4는 미적중 후 새 점을 기다립니다. AS2·AS3·AS5는 현재 슈의 이전 TN999 발동 기록도 포함합니다.
+          AS1은 미적중 후 새 점을 기다립니다. AS2·AS3은 현재 슈의 이전 TN999 발동 기록도 포함합니다.
           <br />하단 대기가 있으면 대기 종료 후부터 어시스트 조건을 확인합니다.
           <br />미적중한 단계에 다른 AS가 지정되어 있으면 변경하고, 미지정이면 사용 중인 AS를 유지합니다.
           <br />어시스트 중에는 1HZ·23HZ 연승 조건을 적용하지 않고 선택한 AS 조건만 확인합니다.
