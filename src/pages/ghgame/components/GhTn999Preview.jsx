@@ -81,33 +81,54 @@ function Tn999Road({ road, columns }) {
       <span>발동 : <span style={{ color: "#b266ff" }}>{road.strategy || "—"}</span></span>
       <span style={{ color: "#00b765" }}>초록점 픽 <PickBadge value={road.pick || "N"} /></span>
       <span style={{ color: "#ffcf00" }}>황점 픽 <PickBadge value={road.yellow_pick || "N"} /></span>
-      <Box role="group" aria-label="TN 패턴 감지" sx={{ display: "flex", gap: "3px" }}>
-        {Object.entries(patternNames).map(([code, name]) => {
-          const detected = active.includes(code);
-          const title = name + (detected ? " 감지" : " 미감지");
-          return <Box key={code} component="span" role="img" aria-label={title} title={title}
-            sx={{ display: "grid", placeItems: "center", minWidth: 22, px: "3px", height: 22,
-              boxSizing: "border-box", fontSize: 12, borderRadius: "3px", border: "1px solid",
-              borderColor: detected ? patternColor(code) : "#626975", bgcolor: detected ? patternColor(code) : "#171a20",
-              color: detected ? "#21123b" : "#abb2bf" }}>{code}</Box>;
-        })}
-      </Box>
-      <Box role="group" aria-label="TN 빅로드 패턴" sx={{ display: "flex", gap: 1, ml: "auto" }}>
-        {[3, 4].map(size => (
-          <Box component="label" key={size} sx={{ display: "flex", alignItems: "center", gap: 0.25,
-            fontSize: 13, cursor: "pointer", minHeight: 26 }}>
-            <input type="checkbox" checked={minimum === size}
-              disabled={status !== "ready" && status !== "saveError"}
-              onChange={event => save(event.target.checked ? size : null)}
-              style={{ margin: 0, cursor: "pointer", accentColor: "#1565c0", colorScheme: "dark" }} />
-            {size}볼패턴
-          </Box>
-        ))}
-      </Box>
-      <Box component="button" type="button" aria-pressed={showRounds} onClick={() => setShowRounds(value => !value)}
-        sx={{ border: "1px solid #74859a", borderRadius: 1, px: 1, height: 26,
-          cursor: "pointer", bgcolor: showRounds ? "#1565c0" : "#20262e", color: "#fff", fontWeight: 700 }}>
-        회차 표시
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 1, ml: "auto" }}>
+        <Box role="group" aria-label="TN 패턴 감지" sx={{ display: "flex", flexWrap: "wrap", gap: "5px" }}>
+          {Object.entries(patternNames).map(([code, name]) => {
+            const detected = active.includes(code);
+            const title = name + (detected ? " 감지" : " 미감지");
+            const key = code === "T" || code === "BL" ? code + minimum : code;
+            const hits = patterns?.hit_streaks?.[key];
+            const pick = patterns?.next_picks?.[key];
+            const pickTitle = pick && `${name} ${pick.color === "G" ? "초록점" : "황점"} ${pick.side}픽`;
+            return <Box key={code} sx={{ display: "grid", gridTemplateRows: "20px 26px", gap: "3px",
+              width: 54, boxSizing: "border-box", p: "3px", bgcolor: pick ? "#171a20" : "#121418", borderRadius: "5px" }}>
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: hits ? "space-between" : "center" }}>
+                <Box component="span" role="img" aria-label={title} title={title}
+                  sx={{ display: "grid", placeItems: "center", width: 23, height: 20,
+                    boxSizing: "border-box", fontSize: 12, borderRadius: "3px", border: "1px solid",
+                    borderColor: detected ? patternColor(code) : "#626975", bgcolor: detected ? patternColor(code) : "#171a20",
+                    color: detected ? "#21123b" : "#abb2bf" }}>{code}</Box>
+                {hits > 0 && <Box component="span" aria-label={`${name} ${hits}연속 적중`}
+                  sx={{ color: "#32cd32", fontSize: hits >= 10 ? 11 : 12, lineHeight: "16px" }}>{hits}H</Box>}
+              </Box>
+              {pick && <Box component="span" role="img" aria-label={pickTitle} title={pickTitle}
+                sx={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "5px",
+                  bgcolor: pick.side === "B" ? "#df2922" : "#1260f2", borderRadius: "5px",
+                  color: "#fff", font: "900 20px/1 Arial, sans-serif" }}>
+                <Box component="span" aria-hidden="true" sx={{ width: 10, height: 10, borderRadius: "50%",
+                  bgcolor: pick.color === "G" ? "#32dc63" : "#ffe52a", boxShadow: "0 0 0 1px #0006" }} />
+                {pick.side}
+              </Box>}
+            </Box>;
+          })}
+        </Box>
+        <Box role="group" aria-label="TN 빅로드 패턴" sx={{ display: "flex", gap: 1 }}>
+          {[3, 4].map(size => (
+            <Box component="label" key={size} sx={{ display: "flex", alignItems: "center", gap: 0.25,
+              fontSize: 13, cursor: "pointer", minHeight: 26 }}>
+              <input type="checkbox" checked={minimum === size}
+                disabled={status !== "ready" && status !== "saveError"}
+                onChange={event => save(event.target.checked ? size : null)}
+                style={{ margin: 0, cursor: "pointer", accentColor: "#1565c0", colorScheme: "dark" }} />
+              {size}볼패턴
+            </Box>
+          ))}
+        </Box>
+        <Box component="button" type="button" aria-pressed={showRounds} onClick={() => setShowRounds(value => !value)}
+          sx={{ border: "1px solid #74859a", borderRadius: 1, px: 1, height: 26,
+            cursor: "pointer", bgcolor: showRounds ? "#1565c0" : "#20262e", color: "#fff", fontWeight: 700 }}>
+          회차 표시
+        </Box>
       </Box>
     </Box>
     {status === "loadError" && <Box role="alert" sx={{ color: "#ffb74d", mb: 1 }}>
