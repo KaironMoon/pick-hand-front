@@ -70,7 +70,12 @@ function HzFields({ name, value, onChange, disabled }) {
         {field("goal", "목표획득")}
         {field("loss_limit", "손실합계")}
       </Box>
-      <strong>배팅설정</strong>
+      <Box sx={{ ...row, gap: 1, flexWrap: "wrap" }}>
+        <strong>배팅설정</strong>
+        <Box sx={{ color: "#b42220" }}>
+          {check("stop_after_two_assists", "AS 2회 발생 시 1단계 복귀하면 종료")}
+        </Box>
+      </Box>
       {Array.from({ length: 9 }, (_, i) => <Box key={i} sx={{ ...row, gap: 1, flexWrap: "wrap" }}>
         <Box sx={{ width: 96 }}>{field("amounts", (i + 1) + "단계", i)}</Box>
         <Box sx={{ ...row, flex: 1, justifyContent: "space-between", color: "#145bd1", fontSize: 12 }}>
@@ -146,6 +151,7 @@ export default function GhHzSettings({ blocked }) {
           AS1은 미적중 후 새 점을 기다립니다. AS2·AS3은 현재 슈의 이전 TN999 발동 기록도 포함합니다.
           <br />하단 대기가 있으면 대기 종료 후부터 어시스트 조건을 확인합니다.
           <br />미적중한 단계에 다른 AS가 지정되어 있으면 변경하고, 미지정이면 사용 중인 AS를 유지합니다.
+          <br />AS 진입 횟수는 슈마다 전략별로 집계합니다. 1단계 복귀 전에는 AS가 바뀌어도 한 번으로 셉니다.
           <br />어시스트 중에는 1HZ·23HZ 연승 조건을 적용하지 않고 선택한 AS 조건만 확인합니다.
           <br />조건을 충족하면 다음 발동에 다음 단계 금액으로 배팅합니다. 적중하면 1단계로 돌아가며 마지막 단계에서 미적중하면 해당 전략을 종료합니다.
           <br />목표획득은 전략별 슈 누적 순이익 기준이며 0P이면 제한이 없습니다. 손실합계 초과 시 체크한 경우에만 목표를 한 번 절반으로 줄이고 단계는 유지합니다.

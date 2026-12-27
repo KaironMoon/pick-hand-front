@@ -61,6 +61,7 @@ function UsersPage() {
   const [editTelegramConnected, setEditTelegramConnected] = useState(false);
   const [editError, setEditError] = useState("");
 
+  const [deleteError, setDeleteError] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
@@ -164,7 +165,7 @@ function UsersPage() {
       setDeleteTarget(null);
       fetchUsers();
     } catch (err) {
-      console.error("Failed to delete user:", err);
+      setDeleteError(err.response?.data?.detail || "사용자 삭제에 실패했습니다.");
     }
   };
 
@@ -404,6 +405,7 @@ function UsersPage() {
                     <IconButton
                       size="small"
                       onClick={() => {
+                        setDeleteError("");
                         setDeleteTarget(user);
                         setDeleteOpen(true);
                       }}
@@ -573,6 +575,7 @@ function UsersPage() {
         PaperProps={{ sx: { backgroundColor: "background.paper", border: `1px solid ${borderColor}` } }}>
         <DialogTitle sx={{ color: "text.primary" }}>사용자 삭제</DialogTitle>
         <DialogContent>
+          {deleteError && <Alert severity="error" sx={{ mb: 2 }}>{deleteError}</Alert>}
           <Typography sx={{ color: "text.primary" }}>
             <strong style={{ color: "#f44336" }}>{deleteTarget?.username}</strong> 사용자를 삭제하시겠습니까?
           </Typography>
