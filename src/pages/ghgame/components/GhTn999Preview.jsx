@@ -25,12 +25,12 @@ const beadCellPixels = 19;
 const baseColumns = 48;
 const roadHeight = 6 * cellSize;
 
-function useTn999Pattern() {
+function useTn999Pattern(readOnly) {
   const [minimum, setMinimum] = useAtom(tn999MinimumAtom);
   const [status, setStatus] = useState("loading");
 
   useEffect(() => {
-    if (status !== "loading") return;
+    if (readOnly || status !== "loading") return;
     let active = true;
     apiCaller.get(GH_GAMES_API.TN999_PATTERN).then(({ data }) => {
       if (!active) return;
@@ -40,7 +40,7 @@ function useTn999Pattern() {
       if (active) setStatus("loadError");
     });
     return () => { active = false; };
-  }, [status, setMinimum]);
+  }, [status, setMinimum, readOnly]);
   useEffect(() => () => setMinimum(null), [setMinimum]);
 
   async function save(value) {
@@ -54,12 +54,12 @@ function useTn999Pattern() {
     }
   }
 
-  return { minimum, status, save, retry: () => setStatus("loading") };
+  return { minimum: readOnly ? null : minimum, status, save, retry: () => setStatus("loading") };
 }
 
-function Tn999Road({ road, columns }) {
+function Tn999Road({ road, columns, readOnly }) {
   const [showRounds, setShowRounds] = useState(false);
-  const { minimum, status, save, retry } = useTn999Pattern();
+  const { minimum, status, save, retry } = useTn999Pattern(readOnly);
   const patterns = road.patterns;
   const matches = { D: patterns?.D, G: patterns?.G, DG: patterns?.DG, ...patterns?.[minimum] };
   const active = Object.keys(patternNames).filter(code => matches[code]?.length);
@@ -117,7 +117,7 @@ function Tn999Road({ road, columns }) {
             <Box component="label" key={size} sx={{ display: "flex", alignItems: "center", gap: 0.25,
               fontSize: 13, cursor: "pointer", minHeight: 26 }}>
               <input type="checkbox" checked={minimum === size}
-                disabled={status !== "ready" && status !== "saveError"}
+                disabled={readOnly || (status !== "ready" && status !== "saveError")}
                 onChange={event => save(event.target.checked ? size : null)}
                 style={{ margin: 0, cursor: "pointer", accentColor: "#1565c0", colorScheme: "dark" }} />
               {size}볼패턴
@@ -219,14 +219,14 @@ function Tn999Stats({ road }) {
   </Box>;
 }
 
-export default function GhTn999Preview({ road }) {
+export default function GhTn999Preview({ road, readOnly = false }) {
   const columns = Math.max(baseColumns, road?.columns ?? 0);
   return <Box component="section" aria-label="TN999" sx={{
     minWidth: 0, p: 1.25, boxSizing: "content-box", maxWidth: columns * maxCellPixels,
     border: "1px solid #929292", bgcolor: "#000", color: "#eee",
   }}>
     {road && <>
-      <Tn999Road road={road} columns={columns} />
+      <Tn999Road road={road} columns={columns} readOnly={readOnly} />
       <Tn999Stats road={road} />
     </>}
   </Box>;

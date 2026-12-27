@@ -28,7 +28,7 @@ const badgeStyle = {
   fontSize: 12, fontWeight: 700, borderRadius: "4px", height: 24, px: 1.25,
 };
 
-function useComparison(board, shoe, gameId, setFront) {
+function useComparison(board, shoe, gameId, setFront, replaying, saved) {
   const storageKey = `gh-pattern-pick:${gameId}:${board}`;
   const graphKey = `gh-trend:${board}:open`;
   const [showGraph, setShowGraph] = useState(() => sessionStorage.getItem(graphKey) === "on");
@@ -39,16 +39,17 @@ function useComparison(board, shoe, gameId, setFront) {
   const rateKey = storageKey + ":original-rate";
   const [original, setOriginal] = useState(() => sessionStorage.getItem(rateKey) === "on");
   const [result, setResult] = useState(null);
-  const settings = result?.auto_z;
+  const settings = replaying ? saved?.auto_z : result?.auto_z;
   const manualKey = `${storageKey}:manual-z`;
   const [manualRows, setManualRows] = useState(() => {
     const saved = sessionStorage.getItem(manualKey);
     return saved ? saved.split(",").map(Number) : [];
   });
   useEffect(() => {
+    if (replaying) return;
     if (settings?.enabled) sessionStorage.setItem(manualKey, manualRows.join(","));
     else if (settings) sessionStorage.removeItem(manualKey);
-  }, [manualKey, settings, manualRows]);
+  }, [manualKey, settings, manualRows, replaying]);
   useEffect(() => {
     sessionStorage.setItem(rateKey, original ? "on" : "off");
   }, [original, rateKey]);
@@ -56,7 +57,7 @@ function useComparison(board, shoe, gameId, setFront) {
   const [enabled, setEnabled] = useState(true);
   useEffect(() => {
     // 그래프와 발동픽의 표시 여부와 관계없이 이력을 갱신한다.
-    if (shoe == null || gameId == null) return;
+    if (replaying || shoe == null || gameId == null) return;
     let active = true;
     let timer;
     async function refresh() {
@@ -85,16 +86,16 @@ function useComparison(board, shoe, gameId, setFront) {
       active = false;
       clearTimeout(timer);
     };
-  }, [board, pending, shoe, manualRows, storageKey, gameId]);
-  const current = result && result.shoe === shoe && result.manualRows === manualRows && result.storageKey === storageKey ? result : null;
-  const strategies = result?.storageKey === storageKey ? result.strategies : null;
+  }, [board, pending, shoe, manualRows, storageKey, gameId, replaying]);
+  const current = replaying ? saved : result && result.shoe === shoe && result.manualRows === manualRows && result.storageKey === storageKey ? result : null;
+  const strategies = replaying ? saved?.strategies : result?.storageKey === storageKey ? result.strategies : null;
   const locked = Boolean(strategies?.length);
   const autoZ = Boolean(settings?.enabled);
-  const autoLock = current?.auto_z_editable === false ? "자동Z는 게임 시작 시 첫 결과 입력 전에만 설정할 수 있습니다." : "";
-  const lockReason = locked ? (autoZ ? "자동Z가 방향을 결정하고 선택한 전략의 금액을 적용합니다. 수동 Z는 설정할 수 없습니다."
+  const autoLock = replaying ? "리플레이에서는 저장된 픽만 표시합니다." : current?.auto_z_editable === false ? "자동Z는 게임 시작 시 첫 결과 입력 전에만 설정할 수 있습니다." : "";
+  const lockReason = replaying ? autoLock : locked ? (autoZ ? "자동Z가 방향을 결정하고 선택한 전략의 금액을 적용합니다. 수동 Z는 설정할 수 없습니다."
     : `${strategies.join(" · ")} 전략 사용 중에는 수동 Z를 설정할 수 없습니다. 전략의 합산 방향에 따라 Z가 적용됩니다.`) : "";
   function changeZ(change) {
-    if (locked) return window.alert(lockReason);
+    if (replaying || locked) return window.alert(lockReason);
     if (current && !current.failed) change();
   }
   return {
@@ -103,7 +104,7 @@ function useComparison(board, shoe, gameId, setFront) {
     showPick,
     strategy: locked ? strategies.join(" + ") : "",
     lockReason,
-    zUnavailable: locked || !current || current.failed,
+    zUnavailable: replaying || locked || !current || current.failed,
     zRows: current?.z_rows ?? (locked ? [] : manualRows),
     autoZ, autoLock, settings, original, setOriginal,
     saving: Boolean(pending) || !current?.auto_z_editable,
@@ -214,15 +215,17 @@ function ChartHeading({ title, showRounds, onToggle, comparison, compact }) {
 
 function ComparisonCounts({ comparison, number, ten, original }) {
   if (comparison.failed) return <span>조회 실패</span>;
-  if (!comparison.rows) return <span>…</span>;
-  const counts = comparison.rows[number - 1] ?? { total: 0, p: 0, b: 0 };
+  if (!comparison.rows && !comparison.summary) return <span>…</span>;
+  const counts = comparison.rows?.[number - 1] ?? { total: 0, p: 0, b: 0 };
   const step = comparison.steps?.[number - 1];
   const rate = (original ? comparison.actual_win_rates : comparison.win_rates)?.[number - 1];
   const wins = comparison.wins?.[number - 1];
   return <>
-    {!ten && <span title="발동 건수">{counts.total}</span>}
-    <span title="P 발동 건수" style={{ color: "#54a8ff" }}>{counts.p}</span>
-    <span title="B 발동 건수" style={{ color: "#ff6868" }}>{counts.b}</span>
+    {comparison.rows ? <>
+      {!ten && <span title="발동 건수">{counts.total}</span>}
+      <span title="P 발동 건수" style={{ color: "#54a8ff" }}>{counts.p}</span>
+      <span title="B 발동 건수" style={{ color: "#ff6868" }}>{counts.b}</span>
+    </> : <span title="당시 패턴별 발동 건수는 저장되지 않았습니다.">—</span>}
     {step != null && <span title={`${number}번 발동픽 단계`}
       style={{ color: step === 1 ? "#edf1f5" : "#ffb74d" }}>{step}S</span>}
     {wins != null && <span title={`${number}번 누적 적중 횟수`}
@@ -338,15 +341,15 @@ function TenAxisTable({ cells }) {
   </Box>;
 }
 
-export default function GhShoeBoards({ boards, gameId, onAutoZ }) {
+export default function GhShoeBoards({ boards, gameId, onAutoZ, replaying = false }) {
   const [showSixRounds, setShowSixRounds] = useState(true);
   const [showTenRounds, setShowTenRounds] = useState(true);
   const [front, setFront] = useState(10);
-  const six = useComparison(6, boards?.shoe, gameId, setFront);
-  const ten = useComparison(10, boards?.shoe, gameId, setFront);
+  const six = useComparison(6, boards?.shoe, gameId, setFront, replaying, boards?.replay_charts?.[6]);
+  const ten = useComparison(10, boards?.shoe, gameId, setFront, replaying, boards?.replay_charts?.[10]);
   useEffect(() => {
-    onAutoZ({ gameId, 6: six.autoZ, 10: ten.autoZ });
-  }, [onAutoZ, gameId, six.autoZ, ten.autoZ]);
+    if (!replaying) onAutoZ({ gameId, 6: six.autoZ, 10: ten.autoZ });
+  }, [onAutoZ, gameId, six.autoZ, ten.autoZ, replaying]);
   if (!boards) return null;
   const matchedRounds = new Set(boards.matched_pattern_rounds);
   const tenMatchedRounds = new Set(boards.ten_matched_pattern_rounds);
@@ -393,7 +396,7 @@ export default function GhShoeBoards({ boards, gameId, onAutoZ }) {
       </Box>
       {ten.showGraph && <GhTrendPopup board={10} comparison={ten} front={front === 10} onFront={setFront} />}
     </Box>
-    <GhTn999Preview road={boards.tn999_road} />
-    <GhPatternStats />
+    <GhTn999Preview road={boards.tn999_road} readOnly={replaying} />
+    {!replaying && <GhPatternStats />}
   </Box>;
 }

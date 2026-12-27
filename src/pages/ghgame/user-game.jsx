@@ -1227,7 +1227,7 @@ export default function GhUserGamePage() {
   const autoResultInputLocked = autoStatus.running
     || gameSlots.some((slot) => slot.game_id === gameId && slot.auto_running);
   const inputLocked = isAutoOnly || processing || legacyRestoreBlocked
-    || (replay.active && replay.external) || autoResultInputLocked;
+    || replay.active || autoResultInputLocked;
   // LEGACY COMPAT ONLY: displaySnapshot 별칭은 남은 레거시 보조표용이다.
   // 새 화면/상태 판단/픽 표시/닷 표시에는 사용 금지. 필요한 데이터는 서버에서 roundState에 추가한다.
   const displaySnapshot = picksSnapshot;
@@ -1952,17 +1952,12 @@ export default function GhUserGamePage() {
 
   const handleInput = async (inputValue) => {
     if (inputLocked || !gameId || processingRef.current) return;
-    const wasCurrentReplay = replay.active;
     processingRef.current = true;
     setProcessing(true);
 
-    if (wasCurrentReplay) {
-      await restoreGame(gameId, { activate: true });
-      setReplay({ active: false, external: false, sourceGameId: null, roundNum: 0, totalRounds: 0 });
-    }
 
     // hit/miss 여부는 서버가 판정해 내려준다(응답의 round_status_current). 입력 직후엔 미정(wait)으로 낙관적 추가 후 응답으로 확정.
-    const effectivePick = wasCurrentReplay ? null : betData?.user_martin?.combined?.direction || betData?.combined?.direction;
+    const effectivePick = betData?.user_martin?.combined?.direction || betData?.combined?.direction;
     setResults((prev) => [...prev, { value: inputValue, status: "wait", statusAr: "wait", aPick: effectivePick && effectivePick !== "wait" ? effectivePick : null, decalShadow: decalPick !== null || shadowPick !== null }]);
     setBetData(null);
 
@@ -1974,7 +1969,7 @@ export default function GhUserGamePage() {
       if (!gameResponseGuardRef.current.canApply(ticket)) return;
       const data = incrementalViewRef.current.accept(res.data);
       const nextStrategyRound = results.filter((result) => result.value === "P" || result.value === "B").length + 1;
-      if (!wasCurrentReplay && inputValue !== "T" && data.round_num !== undefined && data.round_num !== nextStrategyRound) {
+      if (inputValue !== "T" && data.round_num !== undefined && data.round_num !== nextStrategyRound) {
         alert("서버/클라이언트 불일치가 감지되어 페이지를 리로드합니다.");
         window.location.reload();
         return;
@@ -1982,10 +1977,6 @@ export default function GhUserGamePage() {
       if (inputValue === "T") {
         setRoundStateUpper(data.round_state_upper || null);
         setRoundStateLower(data.round_state_lower || null);
-        return;
-      }
-      if (wasCurrentReplay) {
-        await restoreGame(gameId);
         return;
       }
       // 방금 입력한 라운드의 hit/miss를 서버 판정값으로 확정 (프론트 자체 계산 안 함)
@@ -2037,7 +2028,7 @@ export default function GhUserGamePage() {
   };
 
   const handleDeleteOne = useCallback(async () => {
-    if (results.length === 0 || !gameId || processingRef.current) return;
+    if (replay.active || results.length === 0 || !gameId || processingRef.current) return;
     processingRef.current = true;
     setProcessing(true);
     const ticket = gameResponseGuardRef.current.begin(gameId);
@@ -2083,7 +2074,7 @@ export default function GhUserGamePage() {
       processingRef.current = false;
       setProcessing(false);
     }
-  }, [gameId, results, restoreGame]);
+  }, [gameId, results, restoreGame, replay.active]);
 
   const clearCurrentGameView = () => {
     incrementalViewRef.current.reset();
@@ -3097,7 +3088,7 @@ export default function GhUserGamePage() {
             }}
             setupDisabled={!isAdmin || replay.active}
             onNew={() => setShowNewConfirm(true)}
-            newDisabled={processing || slotBusy || autoStatus.running || !gameId || !selectedSlotNo || (replay.active && !replay.external)}
+            newDisabled={processing || slotBusy || autoStatus.running || !gameId || !selectedSlotNo || replay.active}
             labouchere={labouchere}
             onLabouchereSequence={gameId ? () => setLabSeqOpen(true) : null}
             labHmDisabled={labHmDisabled}
@@ -3127,7 +3118,9 @@ export default function GhUserGamePage() {
 
           {isAdmin && <>
             {gameTools}
-            <GhShoeBoards onAutoZ={setChartLocks} key={gameId} gameId={gameId} boards={roundState?.shoe_boards} />
+            <GhShoeBoards onAutoZ={setChartLocks} replaying={replay.active}
+              key={replay.active ? `replay-${replay.sourceGameId}` : gameId}
+              gameId={replay.active ? replay.sourceGameId : gameId} boards={roundState?.shoe_boards} />
             {roundState && <GhCurrentBetConditions
               config={roundStateLower?.user_options_snapshot?.config ?? config?.user_options_snapshot?.config ?? config}
               roundState={roundStateLower}
