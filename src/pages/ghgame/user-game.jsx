@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Box, Typography, useMediaQuery, useTheme, Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Tooltip, Snackbar, Alert, MenuItem } from "@mui/material";
+import { Box, CircularProgress, Typography, useMediaQuery, useTheme, Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Tooltip, Snackbar, Alert, MenuItem } from "@mui/material";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useAtomValue } from "jotai";
 import { userAtom, showImpersonationAutoAtom } from "@/store/auth-store";
@@ -36,7 +36,7 @@ import {
   shouldDisplayBetFailure,
   shouldDisplaySlotAutoError,
 } from "./auto-status";
-import { findGhSlotByNumber, findGhSlotReplacement } from "./slot-sync.js";
+import { ghSlotCheck, findGhSlotAfterClose, findGhSlotByNumber, findGhSlotReplacement } from "./slot-sync.js";
 import { claimOverallStopAlert } from "./overall-stop-alert";
 import { buildGoalStatusItems, formatGoalIndicator, formatGoalTarget } from "./goal-status.js";
 import { resolvePickMartinSummary } from "./pick-martin-summary.js";
@@ -563,29 +563,6 @@ function GhRoundAmountTable({
       overflowX: "auto", fontVariantNumeric: "tabular-nums",
     }}>
       <Box sx={{ position: "relative", display: "flex", alignItems: "stretch", gap: 0.5, width: amountGridWidth }}>
-        {slotBusy && (
-          <Box
-            role="status"
-            aria-live="polite"
-            sx={{
-              position: "absolute",
-              inset: 0,
-              zIndex: 3,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              border: "1px solid #2f9bff",
-              borderRadius: 1,
-              backgroundColor: "rgba(8, 10, 13, 0.88)",
-              color: "#7ec8ff",
-              fontSize: 12,
-              fontWeight: "bold",
-              cursor: "wait",
-            }}
-          >
-            슬롯 전환 중...
-          </Box>
-        )}
         {toolbarButtons.map(({
           label,
           color,
@@ -1163,6 +1140,9 @@ export default function GhUserGamePage() {
   const [selectedSlotNo, setSelectedSlotNo] = useState(1);
   const [slotBusy, setSlotBusy] = useState(false);
   const slotBusyRef = useRef(false);
+  const [slotLoad, setSlotLoad] = useState(null);
+  const [readySocket, setReadySocket] = useState(null);
+  const [socketRetry, setSocketRetry] = useState(0);
   const [showEndConfirm, setShowEndConfirm] = useState(false);
   const [shufflePanel, setShufflePanel] = useState(null);
   const [shoeCopyOpen, setShoeCopyOpen] = useState(false);
@@ -1423,6 +1403,11 @@ export default function GhUserGamePage() {
     const isNew = searchParams.get("new");
     const urlGameId = searchParams.get("gameId");
     const urlSlotNo = searchParams.get("slot");
+    // 슬롯 선택에서 직접 복원하는 동안 URL 변경으로 같은 게임을 다시 열지 않는다.
+    if (slotBusyRef.current && skipRestoreGameIdRef.current === Number(urlGameId)) {
+      skipRestoreGameIdRef.current = null;
+      return;
+    }
     const initialize = async () => {
       try {
         const slots = await refreshGameSlots();
@@ -1506,14 +1491,16 @@ export default function GhUserGamePage() {
           applyGameData(merged);
         }
         if (options.diagnostic) reportAutoDiagnostic(options.diagnostic, "round_applied", { response: res });
+        return true;
       } catch (initialError) {
         let err = initialError;
         if (err.code === "GH_VIEW_RESYNC" && guard.canApply(ticket)) {
           incrementalViewRef.current.reset();
           try {
             const full = await apiCaller.get(GH_GAMES_API.STATE(gid) + "?mode=user", { incremental_response: true });
-            if (guard.canApply(ticket)) applyGameData(incrementalViewRef.current.accept(full.data));
-            return;
+            if (!guard.canApply(ticket)) return;
+            applyGameData(incrementalViewRef.current.accept(full.data));
+            return true;
           } catch (refreshError) {
             err = refreshError;
           }
@@ -1644,7 +1631,7 @@ export default function GhUserGamePage() {
     const tick = async () => {
       try {
         const slots = await refreshGameSlots();
-        if (!cancelled && gameId) {
+        if (!cancelled && !slotBusyRef.current && gameId) {
           const current = slots.find((slot) => slot.game_id === Number(gameId));
           if (current) {
             setSelectedSlotNo(current.slot_no);
@@ -1667,11 +1654,11 @@ export default function GhUserGamePage() {
     const tick = async () => {
       try {
         const st = await autoService.getAutoStatus(gameId);
-        if (cancelled) return;
+        if (cancelled || slotBusyRef.current) return;
         if (!st.running) {
           // KEEP may already have a running successor in the same server slot.
           const slots = await refreshGameSlots();
-          if (cancelled) return;
+          if (cancelled || slotBusyRef.current) return;
           if (await syncToReplacementSlot(slots, gameId, selectedSlotNo)) return;
         }
         if (!cancelled) {
@@ -1725,6 +1712,9 @@ export default function GhUserGamePage() {
       const socketUrl = connectionId ? `${wsUrl}&connection_id=${connectionId}&tab_id=${autoTabId}` : wsUrl;
       ws = new WebSocket(socketUrl);
       ws.onopen = () => {
+        if (cancelled) return;
+        // 서버 구독 등록은 연결 수락 뒤에 끝나므로 첫 pong으로 확인한다.
+        ws.send("ping");
         setAutoError(null);
         // keepalive ping 30초마다
         pingTimer = setInterval(() => {
@@ -1732,10 +1722,12 @@ export default function GhUserGamePage() {
         }, 30000);
       };
       ws.onmessage = (evt) => {
+        if (cancelled) return;
         let diagnostic = context;
         try {
           const msg = JSON.parse(evt.data);
           const t = msg.type;
+          if (t === "pong") setReadySocket(context);
           const data = msg.data || {};
           if (t === "auto_total_goal_reached") {
             setAutoPnlTotal(Number(data.auto_pnl_total_p));
@@ -1875,6 +1867,7 @@ export default function GhUserGamePage() {
         }
       };
       ws.onclose = (event) => {
+        setReadySocket((ready) => ready === context ? null : ready);
         clearInterval(pingTimer);
         if (!cancelled && ![1000, 1001].includes(event.code)) {
           reportAutoDiagnostic(context, "socket_close", { closeCode: event.code });
@@ -1885,6 +1878,7 @@ export default function GhUserGamePage() {
         }
       };
       ws.onerror = () => {
+        if (cancelled) return;
         reportAutoDiagnostic(context, "socket_error");
         setAutoError({ code: "realtime_connection_error", detail: "자동게임 실시간 연결에 문제가 발생했습니다." });
         try { ws.close(); } catch (_) {}
@@ -1894,6 +1888,7 @@ export default function GhUserGamePage() {
 
     return () => {
       cancelled = true;
+      setReadySocket((ready) => ready === socketContext ? null : ready);
       if (socketContext && ws?.readyState === WebSocket.OPEN) {
         reportAutoDiagnostic(socketContext, "socket_cleanup");
       }
@@ -1901,7 +1896,7 @@ export default function GhUserGamePage() {
       try { ws && ws.close(); } catch (_) {}
     };
 
-  }, [autoFeatureAvailable, autoStatus.running, autoStatus.autoSessionId, gameId, showOverallStopAlert, historyReplayGameId, replay.active]);
+  }, [autoFeatureAvailable, autoStatus.running, autoStatus.autoSessionId, gameId, showOverallStopAlert, historyReplayGameId, replay.active, socketRetry]);
 
   const checkAutoStartSlot = async (startingGameId) => {
     const slots = await refreshGameSlots();
@@ -1951,7 +1946,7 @@ export default function GhUserGamePage() {
   };
 
   const handleInput = async (inputValue) => {
-    if (inputLocked || !gameId || processingRef.current) return;
+    if (slotBusyRef.current || inputLocked || !gameId || processingRef.current) return;
     processingRef.current = true;
     setProcessing(true);
 
@@ -2028,7 +2023,7 @@ export default function GhUserGamePage() {
   };
 
   const handleDeleteOne = useCallback(async () => {
-    if (replay.active || results.length === 0 || !gameId || processingRef.current) return;
+    if (slotBusyRef.current || replay.active || results.length === 0 || !gameId || processingRef.current) return;
     processingRef.current = true;
     setProcessing(true);
     const ticket = gameResponseGuardRef.current.begin(gameId);
@@ -2111,43 +2106,94 @@ export default function GhUserGamePage() {
     } : null);
   };
 
-  const handleSlotSelect = async (slotNo) => {
+  const loadSelectedSlot = async (slotNo, afterClose = false) => {
+    setSlotLoad({ slotNo, afterClose });
+    setRejectMsg(null);
+    try {
+      const slots = await refreshGameSlots();
+      let slot = afterClose ? findGhSlotAfterClose(slots) : findGhSlotByNumber(slots, slotNo);
+      if (!slot) throw new Error("Missing slot");
+      if (afterClose) {
+        slotNo = slot.slot_no;
+        setSlotLoad({ slotNo, afterClose });
+      }
+      setSelectedSlotNo(slotNo);
+      if (!slot.occupied) {
+        clearCurrentGameView();
+        try {
+          const created = await startGame({ slotNo });
+          if (!created) throw new Error("Game not started");
+          setSlotLoad({ slotNo, gid: created.game_id });
+          return;
+        } catch (error) {
+          if (error.response?.data?.detail?.error !== "game_slot_occupied") throw error;
+          slot = findGhSlotByNumber(await refreshGameSlots(), slotNo);
+          if (!slot?.occupied) throw error;
+        }
+      }
+      skipRestoreGameIdRef.current = slot.game_id;
+      setSearchParams({ gameId: slot.game_id, slot: slotNo }, { replace: true });
+      if (!await restoreGame(slot.game_id, { activate: true })) throw new Error("Game not restored");
+      if (slot.auto_running && slotLoad?.failed) {
+        setAutoFeatureAvailable(true);
+        setSocketRetry((value) => value + 1);
+      }
+      syncAutoStatusFromSlot(slot);
+      setSlotLoad({ slotNo, afterClose, gid: slot.game_id, session: slot.auto_running ? slot.auto_session_id : null });
+    } catch {
+      setSlotLoad({ slotNo, afterClose, failed: true });
+    }
+  };
+
+  const handleSlotSelect = (slotNo) => {
     if (slotBusyRef.current) return;
     slotBusyRef.current = true;
     setSlotBusy(true);
-    try {
-      const latestSlots = await refreshGameSlots();
-      const slot = findGhSlotByNumber(latestSlots, slotNo);
-      setSelectedSlotNo(slotNo);
-      if (slot?.occupied) {
-        syncAutoStatusFromSlot(slot);
-        skipRestoreGameIdRef.current = slot.game_id;
-        setSearchParams({ gameId: slot.game_id, slot: slot.slot_no }, { replace: true });
-        await restoreGame(slot.game_id, { activate: true });
-      } else {
-        clearCurrentGameView();
-        await startGame({ slotNo });
+    return loadSelectedSlot(slotNo);
+  };
+
+  // React가 선택한 게임을 반영한 뒤 연결과 서버 회차를 대조한다.
+  useEffect(() => {
+    if (!slotLoad?.gid || slotLoad.failed) return;
+    const { slotNo, afterClose, gid, session, checkedSocket, retries = 0 } = slotLoad;
+    let cancelled = false;
+    const fail = () => {
+      if (!cancelled) setSlotLoad({ slotNo, afterClose, failed: true });
+    };
+    if (session && !autoFeatureAvailable) {
+      fail();
+      return;
+    }
+    if (session && (readySocket?.game_id !== gid || readySocket.auto_session_id !== session)) {
+      const timer = setTimeout(fail, 30000);
+      return () => clearTimeout(timer);
+    }
+    const verify = async () => {
+      if (gameId !== gid || selectedSlotNo !== slotNo) return fail();
+      // 전환 중 놓친 타이도 반영하도록 연결 확인 직후 한 번 더 동기화한다.
+      if (session && checkedSocket !== readySocket) {
+        const applied = await restoreGame(gid);
+        if (cancelled) return;
+        if (!applied) return fail();
+        setSlotLoad({ ...slotLoad, checkedSocket: readySocket });
+        return;
       }
-      await refreshGameSlots();
-    } catch (err) {
-      const code = err.response?.data?.detail?.error;
-      const latestSlots = await refreshGameSlots().catch(() => []);
-      const occupied = findGhSlotByNumber(latestSlots, slotNo);
-      if (code === "game_slot_occupied" && occupied?.occupied) {
-        setSelectedSlotNo(occupied.slot_no);
-        syncAutoStatusFromSlot(occupied);
-        skipRestoreGameIdRef.current = occupied.game_id;
-        setSearchParams({ gameId: occupied.game_id, slot: occupied.slot_no }, { replace: true });
-        await restoreGame(occupied.game_id, { activate: true });
-        setRejectMsg("");
-      } else {
-        setRejectMsg("게임 슬롯을 전환하지 못했습니다.");
+      const slot = findGhSlotByNumber(await refreshGameSlots(), slotNo);
+      if (cancelled) return;
+      const check = ghSlotCheck(slot, gid, session, strategyResults.length);
+      if (check === "changed") return fail();
+      if (check === "refresh") {
+        if (retries >= 2 || !await restoreGame(gid)) return fail();
+        if (!cancelled) setSlotLoad({ ...slotLoad, retries: retries + 1 });
+        return;
       }
-    } finally {
       slotBusyRef.current = false;
       setSlotBusy(false);
-    }
-  };
+      setSlotLoad(null);
+    };
+    verify().catch(fail);
+    return () => { cancelled = true; };
+  }, [slotLoad, gameId, selectedSlotNo, readySocket, autoFeatureAvailable, strategyResults.length, refreshGameSlots, restoreGame]);
 
   // new game: 현재 슬롯에서 carry-over 없이 교체
   const handleNewGameConfirm = async () => {
@@ -2469,21 +2515,9 @@ export default function GhUserGamePage() {
     if (!selectedSlotNo || !gameId || autoStatus.running || slotBusyRef.current) return;
     slotBusyRef.current = true;
     setSlotBusy(true);
+    setSlotLoad({ slotNo: selectedSlotNo, closing: true });
     try {
       await apiCaller.post(GH_GAMES_API.SLOT_CLOSE(selectedSlotNo));
-      clearCurrentGameView();
-      const remainingSlots = await refreshGameSlots();
-      const nextSlot = (
-        remainingSlots.find((slot) => slot.occupied && slot.auto_running)
-        || remainingSlots.find((slot) => slot.occupied)
-      );
-      if (nextSlot) {
-        setSelectedSlotNo(nextSlot.slot_no);
-        syncAutoStatusFromSlot(nextSlot);
-        skipRestoreGameIdRef.current = nextSlot.game_id;
-        setSearchParams({ gameId: nextSlot.game_id, slot: nextSlot.slot_no }, { replace: true });
-        await restoreGame(nextSlot.game_id, { activate: true });
-      }
     } catch (err) {
       const code = err.response?.data?.detail?.error;
       setRejectMsg(
@@ -2495,10 +2529,14 @@ export default function GhUserGamePage() {
             ? "마지막 게임 슬롯은 종료할 수 없습니다."
           : "게임을 종료하지 못했습니다.",
       );
-    } finally {
       slotBusyRef.current = false;
       setSlotBusy(false);
+      setSlotLoad(null);
+      return;
     }
+    // 종료가 확정된 뒤에는 재시도해도 남은 슬롯 조회와 복원만 수행한다.
+    clearCurrentGameView();
+    await loadSelectedSlot(null, true);
   };
 
   const labouchere = betData?.user_martin?.labouchere;
@@ -2708,6 +2746,31 @@ export default function GhUserGamePage() {
       minHeight: "100%", fontVariantNumeric: "tabular-nums",
       ...beadRowHoverStyles,
     }}>
+      <Dialog open={!!slotLoad} disableEscapeKeyDown transitionDuration={0}
+        aria-labelledby="gh-slot-progress" sx={{ zIndex: (theme) => theme.zIndex.tooltip + 1 }}
+        BackdropProps={{ sx: { bgcolor: "rgba(0,0,0,0.72)" } }}
+        PaperProps={{ elevation: 0, sx: { bgcolor: "transparent", color: "#fff", textAlign: "center", p: 3 } }}>
+        {slotLoad && (slotLoad.failed ? (
+          <>
+            <Typography id="gh-slot-progress" role="alert">
+              {slotLoad.slotNo ? `${slotLoad.slotNo}번 슬롯을 불러오지 못했습니다.` : "남은 슬롯을 확인하지 못했습니다."}
+            </Typography>
+            <DialogActions sx={{ justifyContent: "center", mt: 1 }}>
+              <Button variant="contained" onClick={() => loadSelectedSlot(slotLoad.slotNo, slotLoad.afterClose)}>
+                다시 시도
+              </Button>
+            </DialogActions>
+          </>
+        ) : (
+          <Box role="status" sx={{ display: "grid", justifyItems: "center", gap: 2 }}>
+            <CircularProgress aria-hidden="true" sx={{ color: "#7ec8ff" }} />
+            <Typography id="gh-slot-progress" fontWeight={700}>
+              {slotLoad.closing ? `${slotLoad.slotNo}번 슬롯 종료 중...`
+                : slotLoad.slotNo ? `${slotLoad.slotNo}번 슬롯 불러오는 중...` : "남은 슬롯 확인 중..."}
+            </Typography>
+          </Box>
+        ))}
+      </Dialog>
       <Box sx={{ width: GH_FRONT_WIDTH, maxWidth: "100%", mb: 1.25, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
         <span style={{ fontSize: 14, fontWeight: "bold", color: "#fff" }}>Globalhit</span>
         {gameId && <span style={{ fontSize: 11, color: "#888" }}>#{gameId}</span>}
