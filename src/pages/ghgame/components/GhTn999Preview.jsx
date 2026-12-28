@@ -62,7 +62,6 @@ function Tn999Road({ road, columns, readOnly }) {
   const { minimum, status, save, retry } = useTn999Pattern(readOnly);
   const patterns = road.patterns;
   const matches = { D: patterns?.D, G: patterns?.G, DG: patterns?.DG, ...patterns?.[minimum] };
-  const active = Object.keys(patternNames).filter(code => matches[code]?.length);
   const container = useRef(null);
   const [boardWidth, setBoardWidth] = useState(0);
   useEffect(() => {
@@ -84,11 +83,11 @@ function Tn999Road({ road, columns, readOnly }) {
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 1, ml: "auto" }}>
         <Box role="group" aria-label="TN 패턴 감지" sx={{ display: "flex", flexWrap: "wrap", gap: "5px" }}>
           {Object.entries(patternNames).map(([code, name]) => {
-            const detected = active.includes(code);
-            const title = name + (detected ? " 감지" : " 미감지");
             const key = code === "T" || code === "BL" ? code + minimum : code;
             const hits = patterns?.hit_streaks?.[key];
             const pick = patterns?.next_picks?.[key];
+            const detected = code === "G" ? Boolean(pick) : Boolean(matches[code]?.length);
+            const title = name + (detected ? " 감지" : " 미감지");
             const pickTitle = pick && `${name} ${pick.color === "G" ? "초록점" : "황점"} ${pick.side}픽`;
             return <Box key={code} sx={{ display: "grid", gridTemplateRows: "20px 26px", gap: "3px",
               width: 54, boxSizing: "border-box", p: "3px", bgcolor: pick ? "#171a20" : "#121418", borderRadius: "5px" }}>
