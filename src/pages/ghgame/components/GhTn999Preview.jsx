@@ -57,9 +57,22 @@ function useTn999Pattern(readOnly) {
   return { minimum: readOnly ? null : minimum, status, save, retry: () => setStatus("loading") };
 }
 
-function Tn999Road({ road, columns, readOnly }) {
+function StackStatus({ info }) {
+  if (!info) return null;
+  return <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1, py: 0.5, borderRadius: 1,
+    bgcolor: "#161d28", color: "#e4eaf3", fontSize: 13, fontVariantNumeric: "tabular-nums" }}>
+    <strong style={{ color: "#ffcc82" }}>{info.name}</strong>
+    <span>{!info.enabled ? "사용안함" : info.ended ? "슈 종료" : info.pattern || "대기"}</span>
+    <PickBadge value={info.side || "N"} />
+    <span>{info.step}단계</span><span>{info.amount.toFixed(1)}P</span>
+    <span style={{ color: info.pnl < 0 ? "#ff8278" : "#65dfb1" }}>누적 {info.pnl.toFixed(1)}P</span>
+  </Box>;
+}
+
+function PatternBoard({ road, columns, readOnly, settings, preview }) {
+  const name = preview ? road.status.name : "TN999";
   const [showRounds, setShowRounds] = useState(false);
-  const { minimum, status, save, retry } = useTn999Pattern(readOnly);
+  const { minimum, status, save, retry } = settings;
   const patterns = road.patterns;
   const matches = { D: patterns?.D, G: patterns?.G, DG: patterns?.DG, ...patterns?.[minimum] };
   const active = Object.keys(patternNames).filter(code => matches[code]?.length);
@@ -74,15 +87,19 @@ function Tn999Road({ road, columns, readOnly }) {
   const beadScale = boardWidth > columns * beadCellPixels
     ? (columns * beadCellPixels - 2) / (boardWidth - 2) : 1;
 
-  return <Box ref={container} component="section" aria-label="TN999 빅로드" sx={{ minWidth: 0 }}>
+  return <Box ref={container} component="section" aria-label={name + " 빅로드"} sx={{ minWidth: 0 }}>
     <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 0.75,
       fontSize: 14, fontWeight: 700, color: "#fff", fontVariantNumeric: "tabular-nums" }}>
-      <img src={tn999Title} alt="TN999" width="133" style={{ height: "auto" }} />
+      {road.wilds && <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, width: "100%" }}>
+        {road.wilds.map(info => <StackStatus info={info} key={info.name} />)}
+      </Box>}
+      {preview ? <StackStatus info={road.status} />
+        : <img src={tn999Title} alt="TN999" width="133" style={{ height: "auto" }} />}
       <span>발동 : <span style={{ color: "#b266ff" }}>{road.strategy || "—"}</span></span>
       <span style={{ color: "#00b765" }}>초록점 픽 <PickBadge value={road.pick || "N"} /></span>
       <span style={{ color: "#ffcf00" }}>황점 픽 <PickBadge value={road.yellow_pick || "N"} /></span>
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 1, ml: "auto" }}>
-        <Box role="group" aria-label="TN 패턴 감지" sx={{ display: "flex", flexWrap: "wrap", gap: "5px" }}>
+        <Box role="group" aria-label={(preview ? name : "TN") + " 패턴 감지"} sx={{ display: "flex", flexWrap: "wrap", gap: "5px" }}>
           {Object.entries(patternNames).map(([code, name]) => {
             const detected = active.includes(code);
             const title = name + (detected ? " 감지" : " 미감지");
@@ -112,7 +129,7 @@ function Tn999Road({ road, columns, readOnly }) {
             </Box>;
           })}
         </Box>
-        <Box role="group" aria-label="TN 빅로드 패턴" sx={{ display: "flex", gap: 1 }}>
+        {!preview && <Box role="group" aria-label="TN 빅로드 패턴" sx={{ display: "flex", gap: 1 }}>
           {[3, 4].map(size => (
             <Box component="label" key={size} sx={{ display: "flex", alignItems: "center", gap: 0.25,
               fontSize: 13, cursor: "pointer", minHeight: 26 }}>
@@ -123,7 +140,7 @@ function Tn999Road({ road, columns, readOnly }) {
               {size}볼패턴
             </Box>
           ))}
-        </Box>
+        </Box>}
         <Box component="button" type="button" aria-pressed={showRounds} onClick={() => setShowRounds(value => !value)}
           sx={{ border: "1px solid #74859a", borderRadius: 1, px: 1, height: 26,
             cursor: "pointer", bgcolor: showRounds ? "#1565c0" : "#20262e", color: "#fff", fontWeight: 700 }}>
@@ -131,32 +148,40 @@ function Tn999Road({ road, columns, readOnly }) {
         </Box>
       </Box>
     </Box>
+    {preview && road.geumgang_matches?.length > 0 &&
+      <Box sx={{ fontSize: 13, color: "#a8d8ff", mb: 1 }}>
+        특수패턴 일치 {road.geumgang_matches.map(({ number, inverse, repeats, pick }) =>
+          `${number}번${inverse ? " 반전" : ""}${repeats ? " ×" + repeats : ""}${pick ? " → " + pick : ""}`
+        ).join(" · ")}
+      </Box>}
     {status === "loadError" && <Box role="alert" sx={{ color: "#ffb74d", mb: 1 }}>
       패턴 설정을 불러오지 못했습니다. <button type="button" onClick={retry}>다시 시도</button>
     </Box>}
     {status === "saveError" && <Box role="alert" sx={{ color: "#ffb74d", mb: 1 }}>
       패턴 설정을 저장하지 못했습니다. 다시 선택해 주세요.
     </Box>}
-    {["T", "BL"].map(pattern => (
-      <PatternRoad key={pattern} pattern={pattern} road={road} columns={columns}
+    {(preview ? ["T/BL"] : ["T", "BL"]).map(pattern => (
+      <PatternRoad name={name} key={pattern} pattern={pattern} road={road} columns={columns}
         matches={matches} showRounds={showRounds} beadScale={beadScale} />
     ))}
   </Box>;
 }
 
-function PatternRoad({ pattern, road, columns, matches, showRounds, beadScale }) {
+function PatternRoad({ name, pattern, road, columns, matches, showRounds, beadScale }) {
   const patterns = road.patterns;
   const decal = new Set(patterns?.decal);
   const shadow = new Set(patterns?.shadow);
   const width = columns * cellSize;
-  const codesToShow = ["D", "G", "DG", pattern];
+  const kinds = pattern.split("/");
+  const codesToShow = ["D", "G", "DG", ...kinds];
+  const caption = kinds.map(k => patternNames[k]).join(" · ");
   return <Box sx={{ mt: 0.75 }}>
     <Box sx={{ fontSize: 12, fontWeight: 700, color: patternColor(pattern), mb: 0.375 }}>
-      {pattern} · {patternNames[pattern]}
+      {pattern} · {caption}
     </Box>
     <svg viewBox={`0 0 ${width} ${roadHeight}`} width="100%"
       style={{ display: "block", boxSizing: "border-box", border: "1px solid #777" }}
-      aria-label={`TN999 ${patternNames[pattern]} 발동 기록`}>
+      aria-label={`${name} ${caption} 발동 기록`}>
       <g stroke="#777" strokeWidth="0.8">
         {Array.from({ length: columns - 1 }, (_, i) =>
           <path key={i} d={`M${(i + 1) * cellSize} 0v${roadHeight}`} />)}
@@ -168,13 +193,14 @@ function PatternRoad({ pattern, road, columns, matches, showRounds, beadScale })
         const codes = codesToShow.filter(code => matches[code]?.includes(round));
         const isDecal = decal.has(round);
         const isShadow = shadow.has(round);
-        const showTriangle = isDecal || isShadow || codes.some(code => code !== pattern);
-        const showBackground = codes.includes(pattern);
+        const showTriangle = isDecal || isShadow || codes.some(code => !kinds.includes(code));
+        const backgrounds = kinds.filter(code => codes.includes(code));
         const title = [`${round}회`, side, strategy, result && (result === "hit" ? "적중" : "미적중"),
           isDecal && "데칼 축", isShadow && "그림자 축", ...codes.map(code => patternNames[code])].filter(Boolean).join(" · ");
         return <g key={round} role="img" aria-label={title} transform={`translate(${col * cellSize} ${row * cellSize})`}>
           <title>{title}</title>
-          {showBackground && <rect x="0.5" y="0.5" width="21" height="21" fill={patternColor(pattern)} />}
+          {backgrounds.map((code, i) => <rect key={code} x={0.5 + i * 21 / backgrounds.length}
+            y="0.5" width={21 / backgrounds.length} height="21" fill={patternColor(code)} />)}
           <g transform={`translate(11 11) scale(${beadScale})`}>
             <circle r="9.5" fill={resultColors[result] || badgeColors[side]} />
             <text y="0.5" textAnchor="middle" dominantBaseline="central"
@@ -192,10 +218,10 @@ function PatternRoad({ pattern, road, columns, matches, showRounds, beadScale })
   </Box>;
 }
 
-function Tn999Stats({ road }) {
+function PatternStats({ road, name }) {
   const losses = road.loss_strategies;
   const leaders = road.top_strategies;
-  return <Box component="section" aria-label="TN999 발동픽 통계" sx={{
+  return <Box component="section" aria-label={name + " 발동픽 통계"} sx={{
     display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.25, rowGap: 0.75, mt: 1,
     fontSize: 12, lineHeight: 1.4, fontWeight: 700, fontVariantNumeric: "tabular-nums",
     color: "#fff", wordBreak: "keep-all", overflowWrap: "anywhere",
@@ -203,7 +229,7 @@ function Tn999Stats({ road }) {
   }}>
     <span>현재 {road.streak || "없음"}</span>
     <span>전적 {road.total}/{road.hits}-{road.misses} ({road.win_rate}%)</span>
-    {road.win_runs?.length > 0 && <Box component="section" aria-label="TN999 연승 횟수"
+    {road.win_runs?.length > 0 && <Box component="section" aria-label={name + " 연승 횟수"}
       sx={{ display: "flex", flexWrap: "wrap", columnGap: 1, fontWeight: 400 }}>
       {road.win_runs.map(({ wins, count }) => (
         <span key={wins} aria-label={`${wins}연승 ${count}회`}>
@@ -220,14 +246,24 @@ function Tn999Stats({ road }) {
 }
 
 export default function GhTn999Preview({ road, readOnly = false }) {
+  const settings = useTn999Pattern(readOnly);
   const columns = Math.max(baseColumns, road?.columns ?? 0);
-  return <Box component="section" aria-label="TN999" sx={{
+  const boardStyle = {
     minWidth: 0, p: 1.25, boxSizing: "content-box", maxWidth: columns * maxCellPixels,
     border: "1px solid #929292", bgcolor: "#000", color: "#eee",
-  }}>
-    {road && <>
-      <Tn999Road road={road} columns={columns} readOnly={readOnly} />
-      <Tn999Stats road={road} />
-    </>}
-  </Box>;
+  };
+  return <>
+    <Box component="section" aria-label="TN999" sx={boardStyle}>
+      {road && <>
+        <PatternBoard road={road} columns={columns} readOnly={readOnly} settings={settings} />
+        <PatternStats road={road} name="TN999" />
+      </>}
+    </Box>
+    {road?.geumgang?.map(item => <Box key={item.status.name} component="section"
+      aria-label={item.status.name} sx={boardStyle}>
+      <PatternBoard road={item} columns={Math.max(baseColumns, item.columns)} readOnly={readOnly}
+        preview settings={settings} />
+      <PatternStats road={item} name={item.status.name} />
+    </Box>)}
+  </>;
 }

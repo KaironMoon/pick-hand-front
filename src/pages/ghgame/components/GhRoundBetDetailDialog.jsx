@@ -22,6 +22,7 @@ function SummaryTable({ title, headers, values, rowHeight }) {
 }
 
 const strategyGroups = [
+  ["금강석1", "금강석2", "금강석3", "금강석4", "와일드1-1", "와일드1-2", "와일드2"],
   ["6A", "6G", "6G고정", "10A", "10G", "10G고정", "1HZ", "23HZ", "1HZ 23HZ"],
   ["16", "112", "10-1120", "10-3150", "TND", "TNG", "TNT", "金江石", "慶國"],
 ];

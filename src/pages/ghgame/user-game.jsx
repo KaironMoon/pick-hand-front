@@ -10,6 +10,7 @@ import autoService from "@/services/auto-service";
 import AutoStartDialog from "../t9game/components/AutoStartDialog";
 import { GhCircle, CELL_BG } from "./components/GhCircle";
 import GhShuffleShoeDialog from "./components/GhShuffleShoeDialog";
+import GhGeumgangSettings from "./components/GhGeumgangSettings";
 import GhHzSettings from "./components/GhHzSettings";
 import GhGroupSettings from "./components/GhGroupSettings";
 import GhShoeBoards from "./components/GhShoeBoards";
@@ -155,9 +156,10 @@ function GoalStatusBar({ chartLocks, roundState, autoStatus, gameSlots, gameId, 
           fontFamily: "inherit", color: "#fff", border: "1px solid #aaa", whiteSpace: "nowrap" },
         "& > button:disabled": { bgcolor: "#000", cursor: "default", opacity: 1, WebkitTextFillColor: "#fff" },
       }}>
-        {["10A/10G", "6A/6G", "10-2", "16", "112", "DGT", "HZ", "TN9"].map(label =>
+        {["10A/10G", "6A/6G", "금강석", "16", "112", "DGT", "HZ", "TN9"].map(label =>
           ["6A/6G", "10A/10G"].includes(label)
             ? <GhGroupSettings autoZ={chartLocks.gameId === gameId && chartLocks[label.startsWith("6") ? 6 : 10]} key={label} label={label} blocked={settingsBlocked} />
+            : label === "금강석" ? <GhGeumgangSettings key={label} blocked={settingsBlocked} />
             : label === "HZ"
               ? <GhHzSettings key={label} blocked={settingsBlocked} />
               : <button key={label} type="button" disabled title={label + " 준비 중"}>{label}</button>

@@ -57,6 +57,7 @@ const GH_GAMES_API = {
   SLOTS: "/api/v1/gh/games/slots",
   GROUP_SETTINGS: (board) => `/api/v1/gh/games/group-settings/${board}`,
   HZ_SETTINGS: "/api/v1/gh/games/hz-settings",
+  GEUMGANG_SETTINGS: "/api/v1/gh/games/geumgang-settings",
   SLOT_PICK_SOURCE: (slotNo) => `/api/v1/gh/games/slots/${slotNo}/pick-source`,
   AUTO_TOTAL_RESET: "/api/v1/gh/games/auto-total/reset",
   MANUAL_STRATEGY: (id) => `/api/v1/gh/games/${id}/manual-strategy`,
