@@ -301,7 +301,7 @@ export default function GhGeumgangSettings({ blocked }) {
                           change={lines => changeRule(i, { lines })} /> 검색
                         <Count label={`와일드1-${i + 1} 줄 길이`} suffix="줄" value={rule.threshold}
                           change={threshold => changeRule(i, { threshold })} />
-                        {rule.color === "Y" ? "미만" : "이상"} <b>초록점 픽</b>
+                        {rule.color === "Y" ? "이하" : "이상"} <b>초록점 픽</b>
                       </div>
                     ))}
                   </div>
@@ -316,7 +316,7 @@ export default function GhGeumgangSettings({ blocked }) {
           <Box sx={{ fontSize: 12, color: "#45576a", lineHeight: 1.65 }}>
             <RoundGuide />
             목표획득은 슈 누적 순이익 기준이며 0P 또는 빈칸이면 제한이 없습니다.
-            <div>와일드1은 선택한 색상의 최근 L줄만 셉니다. 모든 줄이 조건을 만족하면 초록점에 한 번 배팅합니다.
+            <div>와일드1은 진행 중인 마지막 줄을 제외하고, 선택한 색상에서 완성된 최근 L줄만 셉니다. 모든 줄이 조건을 만족하면 초록점에 한 번 배팅합니다.
               황점 조건에서 미적중하면 다음 단계로 초록점에 한 번 더 배팅합니다. 이후에는 조건이 깨졌다가 다시 충족될 때까지 기다립니다.</div>
             <div>와일드1의 두 조건은 배팅설정을 공유하고 각 스택은 따로 진행합니다. 와일드2는 메인 금강석 최종픽이 설정한 횟수만큼 연속 적중하면 다음 발동픽 방향으로 배팅합니다.</div>
           </Box>
