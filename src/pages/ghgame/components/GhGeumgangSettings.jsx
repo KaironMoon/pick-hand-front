@@ -45,7 +45,9 @@ function Count({ label, value, suffix, change }) {
 }
 
 const colors = ["", "초", "황"];
+const patternRows = 120;
 const rowsPerTable = 20;
+const tableStarts = Array.from({ length: patternRows / rowsPerTable }, (_, i) => 1 + i * rowsPerTable);
 const patternColumns = 20;
 const emptyRow = { cells: "", pick: "", reverse: true };
 
@@ -342,12 +344,12 @@ export default function GhGeumgangSettings({ blocked }) {
                 </div>
               </div>
             </div>
-            <p className="gg-row-guide">번호를 누르면 해당 행을 초기화합니다. 빈 행의 번호를 누르면 40번까지 한 칸씩 위로 이동합니다.</p>
+            <p className="gg-row-guide">번호를 누르면 해당 행을 초기화합니다. 빈 행의 번호를 누르면 {patternRows}번까지 한 칸씩 위로 이동합니다.</p>
             {result?.failed
               ? <Alert severity="warning">중복 패턴을 확인하지 못했습니다. 표를 접었다 다시 펼쳐 주세요.</Alert>
               : <p className="gg-row-guide"><strong className="gg-duplicate-label">빨간 번호</strong>에 마우스를 올리면 동일 패턴·반전·앞벽치기를 포함하여 중복되는 행이 함께 깜박입니다.</p>}
             <div className="gg-tables">
-              {[1, rowsPerTable + 1].map(start => {
+              {tableStarts.map(start => {
                 const label = `특수패턴 지정 · ${start}~${start + rowsPerTable - 1}번`;
                 return <div className="gg-scroll" key={start}>
                   <table aria-label={label}>
@@ -380,8 +382,8 @@ export default function GhGeumgangSettings({ blocked }) {
       </DialogTitle>
       <DialogContent sx={{ fontSize: 14 }}>
         {clearRow ? "이 행의 패턴, 픽, 반전, 앞벽치기 설정이 초기화됩니다."
-          : rowNumber === 40 ? "40번은 마지막 행이므로 이동할 패턴이 없습니다."
-          : `${rowNumber + 1}번부터 40번까지 설정이 함께 이동하고 40번은 빈칸이 됩니다.`}
+          : rowNumber === patternRows ? `${patternRows}번은 마지막 행이므로 이동할 패턴이 없습니다.`
+          : `${rowNumber + 1}번부터 ${patternRows}번까지 설정이 함께 이동하고 ${patternRows}번은 빈칸이 됩니다.`}
         {editError && <Alert severity="error">{editError}</Alert>}
       </DialogContent>
       <DialogActions>
