@@ -58,11 +58,35 @@ function useTn999Pattern(readOnly) {
   return { minimum: readOnly ? null : minimum, status, save, retry: () => setStatus("loading") };
 }
 
-function StackStatus({ info }) {
+const geumgangModes = {
+  금강석1: "연발없음 승률",
+  금강석2: "연속발동 승률",
+  금강석3: "연발없음 연승",
+  금강석4: "연속발동 연승",
+};
+
+function GeumgangHeader({ info }) {
+  const mode = geumgangModes[info.name];
+  return <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+    <Box component="h3" aria-label={`${info.name} ${mode}`} sx={{
+      display: "flex", alignItems: "center", gap: 0.5, m: 0, color: "#FF9900",
+      fontSize: 14, fontWeight: 500, whiteSpace: "nowrap",
+    }}>
+      <strong style={{ color: "#FF0000", fontSize: 15 }}>金江石慶國點</strong>
+      <strong style={{ fontSize: 19 }}>{info.name.slice(-1)}</strong>
+      {mode}
+    </Box>
+    <StackStatus info={info} finalPick />
+  </Box>;
+}
+
+function StackStatus({ info, finalPick = false }) {
   if (!info) return null;
-  return <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1, py: 0.5, borderRadius: 1,
+  return <Box role={finalPick ? "group" : undefined} aria-label={finalPick ? "금강석 최종 배팅픽" : undefined}
+    title={finalPick ? "금강석 최종 배팅픽 · 단계 · 배팅액 · 누적 손익" : undefined}
+    sx={{ display: "flex", alignItems: "center", gap: 1, px: 1, py: 0.5, borderRadius: 1,
     bgcolor: "#161d28", color: "#e4eaf3", fontSize: 13, fontVariantNumeric: "tabular-nums" }}>
-    <strong style={{ color: "#ffcc82" }}>{info.name}</strong>
+    {!finalPick && <strong style={{ color: "#ffcc82" }}>{info.name}</strong>}
     <span>{!info.enabled ? "사용안함" : info.ended ? "슈 종료" : info.pattern || "대기"}</span>
     <PickBadge value={info.side || "N"} />
     <span>{info.step}단계</span><span>{info.amount.toFixed(1)}P</span>
@@ -94,7 +118,7 @@ function PatternBoard({ road, columns, readOnly, settings, preview }) {
       {road.wilds && <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, width: "100%" }}>
         {road.wilds.map(info => <StackStatus info={info} key={info.name} />)}
       </Box>}
-      {preview ? <StackStatus info={road.status} />
+      {preview ? <GeumgangHeader info={road.status} />
         : <img src={tn999Title} alt="TN999" width="133" style={{ height: "auto" }} />}
       <span>발동 : <span style={{ color: "#b266ff" }}>{road.strategy || "—"}</span></span>
       <span style={{ color: "#00b765" }}>초록점 픽 <PickBadge value={road.pick || "N"} /></span>
