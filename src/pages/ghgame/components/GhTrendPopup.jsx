@@ -38,6 +38,27 @@ function Summary({ summary, streak, stats }) {
   </Box>;
 }
 
+function TrendChart({ trend, stats }) {
+  const peak = Math.max(stats.max_wins, stats.max_losses);
+  const runs = stats.runs || [];
+  return <Box sx={{ position: "relative", display: "grid", minWidth: 0, minHeight: 0,
+    gridTemplateRows: "minmax(0, 1fr)", pt: runs.length && peak >= 9 ? "24px" : 0 }}>
+    <StreakGrid trend={trend} stats={stats} />
+    {runs.length > 0 && <Box role="group" aria-label="연승·연패별 횟수" sx={{
+      position: "absolute", left: 31, right: 5, bottom: `min(calc(100% - 24px), ${(peak + 1) * cell}px)`,
+      display: "flex", gap: "7px", overflowX: "auto", scrollbarWidth: "thin", whiteSpace: "nowrap",
+      fontSize: 12, fontWeight: 600, lineHeight: "18px",
+    }}>
+      {runs.map(({ streak, count }) => (
+        <span key={streak} title={`${Math.abs(streak)}${streak > 0 ? "연승" : "연패"} ${count}회`}
+          style={{ color: streak > 0 ? "#00A627" : "#EB9700" }}>
+          {Math.abs(streak)}{streak > 0 ? "H" : "M"}-{count}
+        </span>
+      ))}
+    </Box>}
+  </Box>;
+}
+
 function StreakGrid({ trend, stats }) {
   const viewport = useRef(null);
   const last = trend.at(-1);
@@ -143,7 +164,7 @@ export default function GhTrendPopup({ board, comparison, front, onFront }) {
     {summary && stats && trend ? (
       <Box sx={{ display: "grid", gridTemplateColumns: "90px minmax(0, 1fr)", minHeight: 0, gridTemplateRows: "minmax(0, 1fr)" }}>
         <Summary summary={summary} streak={trend.at(-1)?.streak} stats={stats} />
-        {trend.length ? <StreakGrid trend={trend} stats={stats} /> : <Empty>발동픽 대기</Empty>}
+        {trend.length ? <TrendChart trend={trend} stats={stats} /> : <Empty>발동픽 대기</Empty>}
       </Box>
     ) : <Empty>{failed ? "조회 실패" : "조회 중"}</Empty>}
   </Box>;

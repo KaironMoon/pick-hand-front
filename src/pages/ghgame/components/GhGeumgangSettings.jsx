@@ -4,26 +4,27 @@ import apiCaller from "@/services/api-caller";
 import patternGuide from "@/assets/geumgang-patterns.png";
 import title from "@/assets/geumgang-title.png";
 import { GH_GAMES_API } from "@/constants/api-url";
+import GhStrategyRounds, { RoundGuide } from "./GhStrategyRounds";
 import useGhStrategySettings from "./useGhStrategySettings";
 import "./geumgang.css";
 
 const modes = [
-  ["continuous_rate", "연속발동 있음", "승률우선"],
-  ["continuous_streak", "연속발동 있음", "연승우선"],
   ["single_rate", "연속발동 없음", "승률우선"],
+  ["continuous_rate", "연속발동 있음", "승률우선"],
   ["single_streak", "연속발동 없음", "연승우선"],
+  ["continuous_streak", "연속발동 있음", "연승우선"],
 ];
 const priorities = [
   ["dg_first", "연승 관계없이 DG 발동우선",
     "하단 연승우선 선택 시 1~4번 모두에 적용합니다. DG가 발동하면 다른 패턴의 연승 횟수가 더 많아도 DG를 우선합니다."],
   ["streak_first", "연승우선",
-    "금강석 1~4번 모두 D·G·T·BL·DG 중 현재 연승 횟수가 가장 많은 패턴의 배팅픽을 우선합니다. 상단의 TN999 기준픽 선정 방식은 그대로 유지됩니다."],
+    "메인 금강석과 1~4번에서 현재 발동한 D·G·T·BL·DG 중 연속 히트 수가 가장 많은 패턴을 우선합니다. 미발동 회차에는 연승 기록을 유지합니다. 상단의 TN999 기준픽 선정 방식은 그대로 유지됩니다."],
   ["balls_first", "볼패턴수 우선",
     "여러 패턴이 발동했을 때 패턴을 이루는 볼 수를 우선 비교합니다. 연승 동률에만 적용하려면 아래 항목을 확인하세요."],
   ["same_streak", "연승 동률 시 볼패턴수 우선",
-    "연승 횟수가 같은 패턴끼리만 볼 수를 비교합니다. 연승 횟수가 다르면 이 조건은 적용되지 않습니다."],
+    "최다 연속 히트 수가 같고 픽 방향이 엇갈리면 볼 수가 많은 패턴을 우선합니다. T·BL은 현재 패턴의 볼만 셉니다. 볼 수도 같으면 파란색 우선순위를 따릅니다."],
   ["exclude_dg", "D 발동 중 DG 우선발동 제외",
-    "D 발동 중 첫 미적중까지 DG도 다른 패턴과 같은 기준으로 비교합니다."],
+    "D가 발동한 회차에는 즉시 DG 우선권을 해제하고, DG도 다른 패턴과 같은 기준으로 비교합니다."],
   ["use_special", "픽 발동 없을 시 특수패턴 사용",
     "일반 패턴에서 배팅픽이 나오지 않으면 아래 특수패턴 표에서 현재 기록과 일치하는 패턴의 픽을 찾습니다."],
   ["until_loss", "특수패턴 사용 시 첫 패까지 계속하기",
@@ -53,6 +54,7 @@ function BetGroup({ mode, number, label, group = {}, setDraft, wild, children })
     setDraft(prev => ({ ...prev, [mode]: { ...prev[mode], ...patch } }));
   }
 
+  const name = wild ? label : `금강석${number}`;
   return <section aria-label={label}>
     <header>
       <h3 aria-label={wild ? label : `금강석경국점 ${number}`}>
@@ -64,7 +66,14 @@ function BetGroup({ mode, number, label, group = {}, setDraft, wild, children })
       {wild && children}
     </header>
     {!wild && children}
-    <b>배팅설정 (P)</b>
+    <div className="gg-goal">
+      <b>배팅설정 (P)</b>
+      <label>목표획득
+        <input type="number" aria-label={name + " 목표획득"} min="0" step="0.1" inputMode="decimal"
+          value={group.goal ?? ""} onChange={event => change({ goal: event.target.value })} />
+      </label>
+    </div>
+    <GhStrategyRounds name={name} value={group} onChange={(key, value) => change({ [key]: value })} />
     <div className="gg-amounts">
       {Array.from({ length: 9 }, (_, j) => <label key={j}>{j + 1}단계
         <input type="number" step="0.1" inputMode="decimal" value={group.amounts?.[j] ?? ""}
@@ -297,11 +306,18 @@ export default function GhGeumgangSettings({ blocked }) {
                 </BetGroup>
                 <BetGroup mode="wild2" label="와일드2" group={draft.wild2} setDraft={setDraft} wild>
                   <div className="gg-wild-condition" ><Count label="와일드2 연승" value={draft.wild2?.wins ?? 2} suffix="H"
-                    change={wins => setDraft(prev => ({ ...prev, wild2: { ...prev.wild2, wins } }))} /> 후 다음 발동픽에 배팅</div>
+                    change={wins => setDraft(prev => ({ ...prev, wild2: { ...prev.wild2, wins } }))} /> 후 메인 금강석 다음 발동픽에 배팅</div>
                 </BetGroup>
               </div>
             </div>
           </fieldset>
+          <Box sx={{ fontSize: 12, color: "#45576a", lineHeight: 1.65 }}>
+            <RoundGuide />
+            목표획득은 슈 누적 순이익 기준이며 0P 또는 빈칸이면 제한이 없습니다.
+            <div>와일드1은 선택한 색상의 최근 L줄만 셉니다. 모든 줄이 조건을 만족하면 초록점에 한 번 배팅합니다.
+              황점 조건에서 미적중하면 다음 단계로 초록점에 한 번 더 배팅합니다. 이후에는 조건이 깨졌다가 다시 충족될 때까지 기다립니다.</div>
+            <div>와일드1의 두 조건은 배팅설정을 공유하고 각 스택은 따로 진행합니다. 와일드2는 메인 금강석 최종픽이 설정한 횟수만큼 연속 적중하면 다음 발동픽 방향으로 배팅합니다.</div>
+          </Box>
           <details style={{ fontSize: 13, padding: "8px 0" }}>
             <summary style={{ cursor: "pointer", color: "#143f70" }}>반복·반전 패턴 예시 1~18</summary>
             <img src={patternGuide} alt="금강석 시트의 반복·반전 예시" style={{ maxWidth: "100%", marginTop: 8 }} />

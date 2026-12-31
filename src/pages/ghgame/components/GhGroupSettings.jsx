@@ -1,5 +1,6 @@
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent } from "@mui/material";
 import { GH_GAMES_API } from "@/constants/api-url";
+import GhStrategyRounds, { RoundGuide } from "./GhStrategyRounds";
 import useGhStrategySettings from "./useGhStrategySettings";
 import styles from "./GhGroupSettings.module.css";
 
@@ -23,6 +24,7 @@ function Panel({ name, description, form, children }) {
         {form.enabled ? "사용함" : "사용안함"}
       </button>
     </div>
+    <GhStrategyRounds name={name} value={form.section} onChange={form.update} />
     {children}
   </section>;
 }
@@ -126,6 +128,7 @@ export default function GhGroupSettings({ label, blocked, autoZ }) {
       ...current, [name]: { ...current[name], [key]: value },
     }));
     return {
+      section, update,
       enabled: !!section.enabled,
       toggle: () => update("enabled", !section.enabled),
       input: key => ({ value: section[key] ?? "", onChange: event => update(key, event.target.value) }),
@@ -191,6 +194,7 @@ export default function GhGroupSettings({ label, blocked, autoZ }) {
           <PickRules name={fixed} board={board} form={fixedForm} />
         </fieldset>
         <Box sx={{ fontSize: 12, mt: 2, color: "#505965", lineHeight: 1.7 }}>
+          <RoundGuide />
           금액은 0.1P 단위입니다. 목표획득은 누적 순이익 기준이며, 0P 또는 미입력이면 제한이 없습니다.
           <br />{individual}는 번호별 목표를 달성하면 해당 번호만 건너뜁니다. Z 변환은 한 단계만 선택할 수 있고 적중까지 유지됩니다.
           <br />{individual}와 {group}는 적중하거나 마지막 단계에서 미적중하면 1단계로 돌아갑니다.

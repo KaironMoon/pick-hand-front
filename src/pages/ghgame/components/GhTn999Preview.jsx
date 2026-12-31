@@ -16,6 +16,7 @@ function PickBadge({ value }) {
 }
 
 const resultColors = { hit: "#32cd32", miss: "#ffff00" };
+const geumgangBorders = { hit: "#0066FF", miss: "#FFFFFF" };
 
 const patternColor = code => code === "BL" ? "#80deea" : "#c9b6f5";
 const patternNames = { D: "데칼", G: "그림자", T: "그림패턴", DG: "DG", BL: "알패턴" };
@@ -188,7 +189,8 @@ function PatternRoad({ name, pattern, road, columns, matches, showRounds, beadSc
         {Array.from({ length: 5 }, (_, i) =>
           <path key={i} d={`M0 ${(i + 1) * cellSize}h${width}`} />)}
       </g>
-      {road.marks.map(({ row, col, round, side, strategy, result }) => {
+      {road.marks.map(({ row, col, round, side, strategy, result, final_result: finalResult }) => {
+        const border = geumgangBorders[finalResult];
         const label = showRounds ? round : strategy;
         const codes = codesToShow.filter(code => matches[code]?.includes(round));
         const isDecal = decal.has(round);
@@ -196,13 +198,15 @@ function PatternRoad({ name, pattern, road, columns, matches, showRounds, beadSc
         const showTriangle = isDecal || isShadow || codes.some(code => !kinds.includes(code));
         const backgrounds = kinds.filter(code => codes.includes(code));
         const title = [`${round}회`, side, strategy, result && (result === "hit" ? "적중" : "미적중"),
+          border && (finalResult === "hit" ? "금강석 최종픽 적중" : "금강석 최종픽 미적중"),
           isDecal && "데칼 축", isShadow && "그림자 축", ...codes.map(code => patternNames[code])].filter(Boolean).join(" · ");
         return <g key={round} role="img" aria-label={title} transform={`translate(${col * cellSize} ${row * cellSize})`}>
           <title>{title}</title>
           {backgrounds.map((code, i) => <rect key={code} x={0.5 + i * 21 / backgrounds.length}
             y="0.5" width={21 / backgrounds.length} height="21" fill={patternColor(code)} />)}
           <g transform={`translate(11 11) scale(${beadScale})`}>
-            <circle r="9.5" fill={resultColors[result] || badgeColors[side]} />
+            <circle r="9.5" fill={resultColors[result] || badgeColors[side]}
+              stroke={border} strokeWidth={border ? 2.5 : undefined} />
             <text y="0.5" textAnchor="middle" dominantBaseline="central"
               fill={result ? "#080808" : "#fff"} fontFamily="Arial, sans-serif"
               fontSize={String(label ?? "").length > 2 ? 8 : 11} fontWeight="bold">{label}</text>

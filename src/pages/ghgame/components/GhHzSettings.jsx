@@ -1,5 +1,6 @@
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
 import { GH_GAMES_API } from "@/constants/api-url";
+import GhStrategyRounds, { RoundGuide } from "./GhStrategyRounds";
 import useGhStrategySettings from "./useGhStrategySettings";
 
 const endpoint = GH_GAMES_API.HZ_SETTINGS;
@@ -65,6 +66,7 @@ function HzFields({ name, value, onChange, disabled }) {
       </Box>
       {check("halve_goal", "손실합계 발동시 목표획득 50% 줄이기")}
     </Box>
+    <GhStrategyRounds name={name} value={value} onChange={set} disabled={disabled} />
     <Box sx={{ ...stack, whiteSpace: "nowrap" }}>
       <Box sx={{ ...row, gap: 2 }}>
         {field("goal", "목표획득")}
@@ -154,7 +156,8 @@ export default function GhHzSettings({ blocked }) {
           <br />AS 진입 횟수는 슈마다 전략별로 집계합니다. 1단계 복귀 전에는 AS가 바뀌어도 한 번으로 셉니다.
           <br />어시스트 중에는 1HZ·23HZ 연승 조건을 적용하지 않고 선택한 AS 조건만 확인합니다.
           <br />조건을 충족하면 다음 발동에 다음 단계 금액으로 배팅합니다. 적중하면 1단계로 돌아가며 마지막 단계에서 미적중하면 해당 전략을 종료합니다.
-          <br />목표획득은 전략별 슈 누적 순이익 기준이며 0P이면 제한이 없습니다. 손실합계 초과 시 체크한 경우에만 목표를 한 번 절반으로 줄이고 단계는 유지합니다.
+          <RoundGuide />
+          목표획득은 전략별 슈 누적 순이익 기준이며 0P이면 제한이 없습니다. 손실합계 초과 시 체크한 경우에만 목표를 한 번 절반으로 줄이고 단계는 유지합니다.
           <br />손실합계를 비워 두면 하단 대기를 사용할 수 있습니다. 금액은 0.1P 단위이며 오토에서만 배율을 적용합니다.
         </Box>
       </DialogContent>
