@@ -260,6 +260,7 @@ function PatternBoard({ rows, rounds, showRounds, number, active, matchedRounds,
     <Box data-gh-pattern-row={ten ? undefined : number - 1} role="img"
       aria-label={`${ten ? "십매 " : ""}${number}번 ${showRounds ? "회차판" : "짝대기판"}`}
       sx={{ ...gridStyle, ml: ten && number % 5 === 0 ? "auto" : undefined,
+        outline: active ? "3px solid #FF0000" : undefined,
         gridTemplateColumns: `repeat(${rows[0].length}, 16px)`, gridAutoRows: "16px" }}>
       {rows.flatMap((row, r) => Array.from(row, (side, c) => {
         const position = r * row.length + c;
