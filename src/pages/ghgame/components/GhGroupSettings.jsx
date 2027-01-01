@@ -4,210 +4,164 @@ import GhStrategyRounds, { RoundGuide } from "./GhStrategyRounds";
 import useGhStrategySettings from "./useGhStrategySettings";
 import styles from "./GhGroupSettings.module.css";
 
-const steps = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-const fiveSteps = steps.slice(0, 5);
+const methods = [
+  { id: "occurrence", name: "발생 개수 및 연패", count: 6 },
+  { id: "rate", name: "전체 승률", count: 4 },
+  { id: "line", name: "그래프 라인 우세", count: 4 },
+  { id: "streak", name: "초선 및 연패", count: 2 },
+  { id: "rank", name: "승률 순위 지정", count: 10 },
+].map((method, index, all) => ({
+  ...method,
+  offset: all.slice(0, index).reduce((total, item) => total + item.count, 0),
+}));
+const plans = ["A", "B", "C", "D"];
+const ballCounts = { 6: [2, 3, 4, 5, 6, 7, 8, 9, 10], 10: [2, 3, 4, 5, 6] };
+const steps = Array.from({ length: 9 }, (_, i) => i + 1);
+const rates = Array.from({ length: 101 }, (_, i) => i);
+const colors = ["H", "M"];
+const dot = value => value === "H" ? "초록점" : "황점";
 
-function Field({ name, label, orange = false, input }) {
-  return <label className={orange ? styles.orange : styles.field}>
-    {label}
-    <input type="number" step={0.1} inputMode="decimal" {...input} aria-label={name + " " + label} />
-  </label>;
+function Amount({ label, value, onChange }) {
+  return <input aria-label={label} type="number" min="0.1" step="0.1" inputMode="decimal"
+    value={value ?? ""} onChange={event => onChange(event.target.value)} />;
 }
 
-function Panel({ name, description, form, children }) {
-  return <section aria-label={name}>
-    <h3>{name}<span>{description}</span></h3>
-    <div className={styles.heading}>
-      {name}
-      <button type="button" aria-pressed={form.enabled} aria-label={name + " 사용 여부"}
-        className={form.enabled ? styles.active : undefined} onClick={form.toggle}>
-        {form.enabled ? "사용함" : "사용안함"}
-      </button>
-    </div>
-    <GhStrategyRounds name={name} value={form.section} onChange={form.update} />
-    {children}
+function Amounts({ amounts, update }) {
+  function change(plan, step, value) {
+    const next = [...amounts[plan]];
+    next[step - 1] = value;
+    update("plans", { ...amounts, [plan]: next });
+  }
+  return <section className={styles.amounts} aria-label="공통 배팅금액">
+    <h3>배팅금액 <small>단위 P</small></h3>
+    <div className={styles.amountRow}><span>단계</span>{plans.map(plan => <b key={plan} data-plan={plan}>{plan}</b>)}</div>
+    {steps.map(step => <div key={step} className={styles.amountRow}>
+      <span>{step}단계</span>
+      {plans.map(plan => <Amount key={plan} label={plan + " " + step + "단계 금액"}
+        value={amounts[plan][step - 1]} onChange={value => change(plan, step, value)} />)}
+    </div>)}
   </section>;
 }
 
-const grades = [1, 2, 3];
-
-function BasicFields({ name, form, individual = false, fixed = false, grade }) {
-  const prefix = grade > 1 ? `grade_${grade}_` : "";
-  const title = grade ? `${name} ${grade}등급` : name;
-  return <div className={styles.stack}>
-    <div className={styles.row}>
-      <Field name={title} label="목표획득" input={form.input(prefix + "goal")} />
-      {individual && <strong>번호별 목표획득</strong>}
-    </div>
-    <strong className={styles.row}>배팅설정
-      {grade && <span className={styles.grade} data-grade={grade}>{grade}등급</span>}
-    </strong>
-    {(fixed ? fiveSteps : steps).map(step => <div key={step} className={styles.row}>
-      <Field name={title} label={step + "단계"} input={form.input(prefix + "amount_" + step)} />
-      {individual && <label className={styles.convert}>
-        <input type="checkbox" {...form.convert(step)} aria-label={name + " " + step + "단계 미적중시 발동픽 Z로 변환"} />
-        단계 미적중 시 발동픽 Z로 변환
-      </label>}
-      {fixed && step < 5 && <>
-        <Field orange name={name + " " + step + "단계"} label="누적 손실" input={form.input("loss_" + step)} />
-        <strong>도달 시 다음 단계</strong>
-      </>}
-    </div>)}
-  </div>;
+function Conditions({ method, rule, board, prefix, change }) {
+  const numbers = Array.from({ length: board }, (_, i) => i + 1);
+  const select = (key, label, values, format = String) =>
+    <select aria-label={prefix + " " + label} value={rule[key] ?? ""}
+      onChange={event => change(key, values[event.target.selectedIndex])}>
+      {values.map(value => <option key={String(value)} value={value ?? ""}>{format(value)}</option>)}
+    </select>;
+  const pick = select("pick", "배팅 방향", colors, dot);
+  const losses = select("losses", "연패 기준", [null, ...numbers], n => n ? n + "연패" : "전환 없음");
+  const percent = n => n === null ? "%" : n + "%";
+  switch (method.id) {
+    case "occurrence":
+      return <>
+        {select("color", "발생 색상", colors, dot)} 발생
+        {select("count", "발생 개수", numbers, n => n + "개")}일 때 {pick}
+        <span className={styles.divider}>{losses}</span>
+        {select("second_color", "연패 후 발생 색상", colors, dot)} 발생
+        {select("second_count", "연패 후 발생 개수", numbers, n => n + "개")}일 때
+        {select("second_pick", "연패 후 배팅 방향", colors, dot)}
+      </>;
+    case "rate":
+      return <>전체 승률 {select("low", "이상 승률", [null, ...rates], percent)} 이상
+        {select("high", "이하 승률", [null, ...rates], percent)} 이하일 때 {pick} 진입 후 1단계 복귀까지</>;
+    case "line":
+      return <>그래프 라인 {select("first", "시작 라인", numbers)}부터 {select("last", "끝 라인", numbers)}까지
+        초록점/황점 발동 집계 {select("majority", "우세 방향", [true, false], v => v ? "우세" : "열세")} 진입 후 적중 시 종료</>;
+    case "rank":
+      return <>1~{board}번 중 볼 {select("balls", "볼 발동 개수", ballCounts[board], n => n + "개")} 발동 시 승률
+        {rule.ranks.map((rank, index) => <select key={index} aria-label={prefix + " 순위 " + (index + 1)}
+          value={rank ?? ""} onChange={event => change("ranks", rule.ranks.map((r, i) =>
+            i === index ? Number(event.target.value) || null : r))}>
+          <option value="">없음</option>
+          {numbers.map(n => <option key={n} value={n} disabled={n !== rank && rule.ranks.includes(n)}>{n}등</option>)}
+        </select>)}에만 배팅</>;
+    case "streak":
+      return <>그래프 {select("color", "기준 색상", colors, dot)} {select("count", "연속 개수", numbers)}개일 때 {pick} 배팅
+        <span className={styles.divider}>{losses} 줄 변경 시</span>
+        {select("second_color", "연패 후 발생 색상", colors, dot)} 1개 발생 시
+        {select("second_pick", "연패 후 배팅 방향", colors, dot)} 1회</>;
+  }
 }
 
-function FixedMartin({ name, form }) {
-  const percent = (key, label) => <select {...form.input(key)} aria-label={name + " 마틴A " + label}>
-    <option value="">%</option>
-    {Array.from({ length: 101 }, (_, value) => <option key={value} value={value}>{value}%</option>)}
-  </select>;
-  return <div className={styles.martin}>
-    <label><input type="checkbox" {...form.check("martin_enabled")} aria-label={name + " 마틴A 사용"} />
-      <strong>마틴A 자동 전환</strong>
-    </label>
-    <div>목표액의 {percent("martin_trigger", "도달률")} 도달 후 전체 누적 순손익이 0P 이하가 되면</div>
-    <div>목표액을 {percent("martin_reduction", "감소율")} 줄이고 마틴A 1단계부터 시작합니다.</div>
-    <div className={styles.martinAmounts}>
-      {steps.map(step => <Field key={step} name={name + " 마틴A"} label={step + "단"}
-        input={form.input("martin_amount_" + step)} />)}
-    </div>
-    <span>적중하면 1단계로 복귀합니다. 줄인 목표액을 달성하거나 마지막 설정 단계에서 미적중하면 종료합니다.</span>
-  </div>;
-}
-
-function GradeConditions({ name, form, board }) {
-  return <div className={styles.conditions}>
-    {grades.map(grade => <label key={grade} data-grade={grade}>
-      <strong>{grade}등급</strong>
-      {grade === 3 ? `1~${board}번 중 해당 번호의 정픽 승률이` : "전체 정픽 승률이"}
-      <select {...form.input("rate_" + grade)} aria-label={name + " " + grade + "등급 기준 승률"}>
-        <option value="">미지정</option>
-        {Array.from({ length: 101 }, (_, value) => <option key={value} value={value}>{value}%</option>)}
-      </select>
-      {grade === 3 ? "이하면 Z픽으로 진입하고, 이후 번호별 승률에 따라 정픽과 Z픽을 전환합니다."
-        : `${grade === 1 ? "이하" : "이상"}이면 정픽으로 진입합니다. 1단계로 돌아오면 등급을 다시 판정합니다.`}
-    </label>)}
-    <span>3등급 → 1등급 → 2등급 순으로 판정합니다. 조건이 없거나 해당 등급의 목표를 달성했으면 대기합니다.</span>
-  </div>;
-}
-
-function PickRules({ name, board, form }) {
-  return <div className={styles.rules}>
-    <strong>{name} 승률 최하위 조건</strong>
-    {["", "_2"].map((suffix, i) => {
-      const title = `${name} 조건 ${i + 1} `;
-      const count = (key, label) => <select {...form.input(key + suffix)} aria-label={title + label}>
-        <option value="" />
-        {Array.from({ length: board }, (_, row) => <option key={row} value={row + 1}>{row + 1}</option>)}
-      </select>;
-      return <div key={suffix} className={styles.rule}>
-        <label><input type="checkbox" {...form.check("sum_enabled" + suffix)} aria-label={title + "합계 사용"} />합계</label>
-        {count("sum_rows", "합계")}
-        <span>도달 시 정픽 승률 최하위</span>
-        {count("lowest_rows", "승률 최하위 개수")}
-        <span>개를 발동픽 Z</span>
+function MethodRows({ method, board, label, rows, update }) {
+  return <section aria-label={method.name} className={styles.rows}>
+    <h3>{method.name}</h3>
+    <div className={styles.header}><span>설정</span><span>획득목표</span><span>배팅설정</span><span>배팅 조건</span></div>
+    {Array.from({ length: method.count }, (_, i) => {
+      const row = i + 1;
+      const id = method.offset + row;
+      const prefix = label + "-" + id;
+      const rule = rows[id];
+      const change = (key, value) => update("rows", { ...rows, [id]: { ...rule, [key]: value } });
+      return <div key={row} className={styles.row} role="group" aria-label={prefix}>
+        <strong>{prefix}</strong>
+        <Amount label={prefix + " 획득목표"} value={rule.goal} onChange={value => change("goal", value)} />
+        <div className={styles.choice}>
+          {plans.map(plan => <label key={plan} data-plan={plan}>
+            <input type="checkbox" checked={rule.plan === plan}
+              onChange={event => change("plan", event.target.checked ? plan : "")} value={plan} aria-label={prefix + " " + plan} />
+            <span>{plan}</span>
+          </label>)}
+        </div>
+        <div className={styles.conditions}>
+          <Conditions method={method} rule={rule} change={change} board={board} prefix={prefix} />
+        </div>
       </div>;
     })}
-  </div>;
+  </section>;
 }
 
 export default function GhGroupSettings({ label, blocked, autoZ }) {
-  const isSix = label.startsWith("6");
-  const board = isSix ? 6 : 10;
-  const individual = board + "A";
-  const group = board + "G";
-  const fixed = group + "고정";
-  const { open, setOpen, saved, draft, setDraft, locked, loading, saving, error, persist } =
+  const board = label === "6A" ? 6 : 10;
+  const { open, setOpen, saved, draft, setDraft, locked, loading, saving, persist, error } =
     useGhStrategySettings(GH_GAMES_API.GROUP_SETTINGS(board), blocked);
-  const configured = Object.values(saved).some(section => section.enabled);
-  const disabled = locked || loading || saving;
-
-  function fields(name) {
-    const section = draft[name] || {};
-    const update = (key, value) => setDraft(current => ({
-      ...current, [name]: { ...current[name], [key]: value },
-    }));
-    return {
-      section, update,
-      enabled: !!section.enabled,
-      toggle: () => update("enabled", !section.enabled),
-      input: key => ({ value: section[key] ?? "", onChange: event => update(key, event.target.value) }),
-      convert: step => ({
-        checked: !!section["convert_" + step],
-        onChange: event => {
-          const checked = event.target.checked;
-          setDraft(current => {
-            const next = { ...current[name] };
-            for (const n of steps) delete next["convert_" + n];
-            if (checked) next["convert_" + step] = true;
-            return { ...current, [name]: next };
-          });
-        },
-      }),
-      check: key => ({ checked: !!section[key], onChange: event => update(key, event.target.checked) }),
-    };
-  }
-  const aForm = fields(individual);
-  const gForm = fields(group);
-  const fixedForm = fields(fixed);
+  const settings = draft[label] ?? {};
+  const update = (key, value) => setDraft(current => ({
+    ...current, [label]: { ...current[label], [key]: value },
+  }));
+  const close = () => persist(false);
+  const disabled = locked || saving;
   return <>
-    <Box component="button" type="button"
-      aria-haspopup="dialog"
+    <Box component="button" type="button" aria-haspopup="dialog"
       title={autoZ ? board + "매차트 자동Z 사용 중 · 수동 테스트 금액 설정" : undefined}
-      onClick={() => setOpen(true)} sx={{ bgcolor: configured ? "#0e693d" : "#000", cursor: "pointer" }}>
+      onClick={() => setOpen(true)}
+      sx={{ bgcolor: saved[label]?.enabled ? "#0e693d" : "#000", cursor: "pointer" }}>
       {label}
     </Box>
-    <Dialog open={open} onClose={() => persist(false)} maxWidth="xl" fullWidth
-      PaperProps={{ "aria-label": individual + " / " + group + " 설정", sx: {
+    <Dialog open={open} onClose={close} maxWidth="xl" fullWidth
+      PaperProps={{ "aria-label": label + " 설정", sx: {
         bgcolor: "#fff", color: "#14191f", backgroundImage: "none", maxWidth: 1360,
         m: { xs: 1, sm: 3 }, width: "calc(100% - 16px)",
       } }}>
       <DialogContent sx={{ px: { xs: 1.5, sm: 3 } }}>
-        {error && <Alert severity="error">{error}</Alert>}
-        {autoZ
-          ? <Alert severity="info">수동 입력·슈 복사 시 자동Z가 픽 방향을 결정합니다. 선택한 전략의 금액·단계·목표를 적용하며 전략 자체의 Z 반전은 무시합니다.</Alert>
-          : null}
+        {autoZ && <Alert severity="info">자동Z 사용 중에는 오토플레이를 시작할 수 없습니다.</Alert>}
         {locked && !loading && !error && <Alert severity="info">게임 중에는 설정을 변경할 수 없습니다.</Alert>}
-        <fieldset disabled={disabled} className={styles.panels}>
-          <Panel name={individual} form={aForm} description="번호별로 지정한 목표획득">
-            <BasicFields name={individual} form={aForm} individual />
-          </Panel>
-          <Panel name={group} form={gForm} description={`1번~${board}번 통합, 등급별 목표획득`}>
-            <div className={styles.columns}>
-              {grades.map(grade => <BasicFields key={grade} name={group} form={gForm} grade={grade} />)}
-            </div>
-          </Panel>
-          <Panel name={fixed} form={fixedForm}
-            description={`1번~${board}번 통합, 정픽 고정 배팅`}>
-            <BasicFields name={fixed} form={fixedForm} fixed />
-            <div className={styles.returns}>
-              {fiveSteps.slice(1).map(step => <label key={step}>
-                {step}단계에서 전체 누적 순이익이{" "}
-                <input type="number" step={0.1} inputMode="decimal" {...fixedForm.input("return_" + step)}
-                  aria-label={fixed + " " + step + "단계 복귀 획득"} /> P에 도달하면 1단계 복귀
-              </label>)}
-            </div>
-            <FixedMartin name={fixed} form={fixedForm} />
-          </Panel>
-          <GradeConditions name={group} form={gForm} board={board} />
-          <div className={styles.generalRules}><PickRules name={group} board={board} form={gForm} /></div>
-          <PickRules name={fixed} board={board} form={fixedForm} />
-        </fieldset>
-        <Box sx={{ fontSize: 12, mt: 2, color: "#505965", lineHeight: 1.7 }}>
-          <RoundGuide />
-          금액은 0.1P 단위입니다. 목표획득은 누적 순이익 기준이며, 0P 또는 미입력이면 제한이 없습니다.
-          <br />{individual}는 번호별 목표를 달성하면 해당 번호만 건너뜁니다. Z 변환은 한 단계만 선택할 수 있고 적중까지 유지됩니다.
-          <br />{individual}와 {group}는 적중하거나 마지막 단계에서 미적중하면 1단계로 돌아갑니다.
-          <br />{fixed}의 손실과 복귀 기준은 전체 누적 순손익입니다. 마틴A로 전환해도 누적 순손익은 유지됩니다. 미입력한 조건은 적용하지 않습니다.
-          <br />합계는 픽이 나온 번호 수입니다. 두 조건을 모두 충족하면 아래 조건을 적용합니다. 승률 기록이 없는 번호는 순위에서 제외하며 동률이면 낮은 번호가 우선입니다.
-          <br />승률 최하위 조건은 {group}의 모든 등급에 적용합니다. 사용안함으로 전환해도 입력값은 유지됩니다.
-        </Box>
+        {loading ? "불러오는 중…" : settings.rows && <div className={styles.panel}>
+          <div className={styles.heading}>
+            <h2>{label} 오토 설정</h2>
+            <span>{board}매 전체 그래프 기준</span>
+            <button type="button" disabled={disabled} aria-pressed={!!settings.enabled}
+              onClick={() => update("enabled", !settings.enabled)}>
+              {settings.enabled ? "사용함" : "사용안함"}
+            </button>
+            <GhStrategyRounds name={label} value={settings} onChange={update} disabled={disabled} />
+          </div>
+          <div className={styles.layout}>
+            <fieldset disabled={disabled}><Amounts amounts={settings.plans} update={update} /></fieldset>
+            <fieldset disabled={disabled}>
+              {methods.map(method => <MethodRows key={method.id} label={label} board={board} method={method} rows={settings.rows} update={update} />)}
+            </fieldset>
+          </div>
+          <Box sx={{ fontSize: 12, mt: 2, color: "#505965" }}><RoundGuide /></Box>
+        </div>}
       </DialogContent>
+      {error && <Alert severity="error">{error}</Alert>}
       <DialogActions sx={{ borderTop: "1px solid #ddd", px: 2 }}>
-        <Button disabled={disabled} onClick={() => persist(true)}
-          title={label + " 전체 초기화"} sx={{ color: "#bf2525", mr: "auto" }}>삭제</Button>
-        <Box sx={{ color: "#555", fontSize: 12 }}>{saving ? "저장 중…" : !locked && "닫으면 자동 저장됩니다."}</Box>
-        <Button disabled={saving} onClick={() => persist(false)} sx={{ color: "#143f70", fontWeight: 700 }}>닫기</Button>
+        <Box sx={{ color: "#505965", fontSize: 12, mr: "auto" }}>{saving ? "저장 중…" : !locked && "닫으면 자동 저장됩니다."}</Box>
+        {error && !locked && <Button disabled={saving} onClick={() => setOpen(false)}>변경 취소</Button>}
+        <Button disabled={saving} onClick={close} sx={{ color: "#143f70", fontWeight: 700 }}>닫기</Button>
       </DialogActions>
     </Dialog>
   </>;

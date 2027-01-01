@@ -46,6 +46,10 @@ function StrategyWagerTable({ detail, replayMinimum }) {
   const minimum = replayMinimum === undefined ? liveMinimum : replayMinimum;
   const wagers = detail?.strategy_wagers ?? {};
   const held = detail?.bet_unavailable_reason;
+  const graphNames = Object.keys(wagers).filter(name => /^(6|10)A-\d+$/.test(name))
+    .sort((a, b) => a.localeCompare(b, "ko", { numeric: true }));
+  const groups = [...strategyGroups];
+  for (let i = 0; i < graphNames.length; i += 9) groups.push(graphNames.slice(i, i + 9));
   return <Box sx={{ overflowX: "auto", mb: 2 }}>
     <Box component="table" aria-label="전략별 배팅 상세" sx={{
       width: "100%", minWidth: 750, tableLayout: "fixed", borderCollapse: "collapse",
@@ -53,7 +57,7 @@ function StrategyWagerTable({ detail, replayMinimum }) {
       "& th, & td": { height: 32, p: 0, whiteSpace: "nowrap", border: "1px solid #797866" },
       "& tr:first-of-type th, & tfoot": { bgcolor: "#292b2f", fontWeight: 700 },
     }}>
-      {strategyGroups.map(group => <tbody key={group[0]}>
+      {groups.map(group => <tbody key={group[0]}>
         <tr><th scope="row">대분류</th>{group.map(name =>
           <th scope="col" key={name}>{name === "1HZ 23HZ" ? "1HZ23HZ" : name}</th>)}</tr>
         {wagerRows.map(([label, render]) => <tr key={label}>

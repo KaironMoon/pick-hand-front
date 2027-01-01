@@ -156,8 +156,8 @@ function GoalStatusBar({ chartLocks, roundState, replayGeumgang, autoStatus, gam
           fontFamily: "inherit", color: "#fff", border: "1px solid #aaa", whiteSpace: "nowrap" },
         "& > button:disabled": { bgcolor: "#000", cursor: "default", opacity: 1, WebkitTextFillColor: "#fff" },
       }}>
-        {["10A/10G", "6A/6G", "금강석", "16", "112", "DGT", "HZ", "TN9"].map(label =>
-          ["6A/6G", "10A/10G"].includes(label)
+        {["10A", "6A", "금강석", "16", "112", "DGT", "HZ", "TN9"].map(label =>
+          ["6A", "10A"].includes(label)
             ? <GhGroupSettings autoZ={chartLocks.gameId === gameId && chartLocks[label.startsWith("6") ? 6 : 10]} key={label} label={label} blocked={settingsBlocked} />
             : label === "금강석" ? <GhGeumgangSettings key={replayGeumgang?.gameId ?? label}
               blocked={settingsBlocked} replay={replayGeumgang} />

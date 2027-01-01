@@ -64,7 +64,7 @@ function useComparison(board, shoe, gameId, setFront, replaying, saved) {
       try {
         if (pending || !document.hidden) {
           const { data } = await apiCaller.post(GH_GAMES_API.PATTERN_COMPARE, {
-            game_id: gameId, board, shoe, z_rows: manualRows, auto_z: pending,
+            game_id: gameId, board, shoe, z_rows: manualRows, auto_z: pending, original_rate: original,
           });
           if (active) {
             setResult({ ...data, shoe, manualRows, storageKey });
@@ -86,7 +86,7 @@ function useComparison(board, shoe, gameId, setFront, replaying, saved) {
       active = false;
       clearTimeout(timer);
     };
-  }, [board, pending, shoe, manualRows, storageKey, gameId, replaying]);
+  }, [board, pending, shoe, manualRows, storageKey, gameId, replaying, original]);
   const current = replaying ? saved : result && result.shoe === shoe && result.manualRows === manualRows && result.storageKey === storageKey ? result : null;
   const strategies = replaying ? saved?.strategies : result?.storageKey === storageKey ? result.strategies : null;
   const locked = Boolean(strategies?.length);
