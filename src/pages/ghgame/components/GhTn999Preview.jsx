@@ -16,7 +16,7 @@ function PickBadge({ value }) {
 }
 
 const resultColors = { hit: "#32cd32", miss: "#ffff00" };
-const geumgangBorders = { hit: "#0066FF", miss: "#FFFFFF" };
+const geumgangBorders = { hit: "#FF0000", miss: "#0066FF" };
 
 const patternColor = code => code === "BL" ? "#80deea" : "#c9b6f5";
 const patternNames = { D: "데칼", G: "그림자", T: "그림패턴", DG: "DG", BL: "알패턴" };
@@ -230,7 +230,7 @@ function PatternRoad({ name, pattern, road, columns, matches, showRounds, beadSc
             y="0.5" width={21 / backgrounds.length} height="21" fill={patternColor(code)} />)}
           <g transform={`translate(11 11) scale(${beadScale})`}>
             <circle r="9.5" fill={resultColors[result] || badgeColors[side]}
-              stroke={border} strokeWidth={border ? 2.5 : undefined} />
+              stroke={border} strokeWidth={border ? 3.5 : undefined} />
             <text y="0.5" textAnchor="middle" dominantBaseline="central"
               fill={result ? "#080808" : "#fff"} fontFamily="Arial, sans-serif"
               fontSize={String(label ?? "").length > 2 ? 8 : 11} fontWeight="bold">{label}</text>
