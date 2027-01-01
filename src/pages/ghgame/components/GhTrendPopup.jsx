@@ -2,7 +2,12 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Box } from "@mui/material";
 
 const cell = 15;
-const width = 520;
+const graphWidth = 520;
+const roadColumns = 40;
+const roadCell = 18;
+const roadInset = 4;
+const summaryWidth = 90;
+const roadWidth = summaryWidth + roadColumns * roadCell + 2 * roadInset + 2; // 좌우 여백과 테두리 포함
 const height = 190;
 const hit = "#37d677";
 const miss = "#ffdc45";
@@ -39,30 +44,19 @@ function Summary({ summary, streak, stats }) {
 }
 
 function TrendRoad({ trend, coords }) {
-  const viewport = useRef(null);
-  const last = trend.at(-1);
-  useLayoutEffect(() => {
-    const el = viewport.current;
-    const latest = el.lastElementChild;
-    if (!latest) return;
-    if (latest.offsetLeft < el.scrollLeft) el.scrollLeft = latest.offsetLeft;
-    else if (latest.offsetLeft + latest.offsetWidth > el.scrollLeft + el.clientWidth)
-      el.scrollLeft = latest.offsetLeft + latest.offsetWidth - el.clientWidth;
-  }, [last.round, last.streak, coords]);
-
-  const size = 21;
-  return <Box ref={viewport} role="group" aria-label="적중·미적중 빅로드" sx={{
-    position: "relative", display: "grid", gridTemplateRows: `repeat(6, ${size}px)`,
-    gridAutoColumns: size + "px", overflow: "auto", scrollbarWidth: "thin",
-    mx: "4px", mb: "9px",
+  return <Box role="group" aria-label="적중·미적중 빅로드" sx={{
+    display: "grid", gridTemplateRows: `repeat(6, ${roadCell}px)`,
+    gridTemplateColumns: `repeat(${roadColumns}, ${roadCell}px)`,
+    alignSelf: "center", mx: roadInset + "px", boxShadow: "inset -1px -1px #dce4ed",
     backgroundImage: "linear-gradient(to right, #dce4ed 1px, transparent 1px), linear-gradient(#dce4ed 1px, transparent 1px)",
-    backgroundSize: `${size}px ${size}px`, backgroundAttachment: "local",
+    backgroundSize: `${roadCell}px ${roadCell}px`,
   }}>
     {trend.map(({ round, streak }, i) => {
       const [row, col] = coords[i];
+      if (col >= roadColumns) return null;
       return <Box key={round} title={`${round}회 · ${Math.abs(streak)}${streak > 0 ? "연승" : "연패"}`}
         sx={{ gridRow: row + 1, gridColumn: col + 1, placeSelf: "center", borderRadius: "50%",
-          width: 18, height: 18, lineHeight: "18px", textAlign: "center", fontSize: 10,
+          width: 16, height: 16, lineHeight: "16px", textAlign: "center", fontSize: 10,
           fontWeight: 700, bgcolor: streak > 0 ? hit : miss }}>{round}</Box>;
     })}
   </Box>;
@@ -75,7 +69,7 @@ function TrendChart({ trend, stats, road }) {
     gridTemplateRows: "minmax(0, 1fr)", pt: road || (runs.length && peak >= 9) ? "24px" : 0 }}>
     {road ? <TrendRoad trend={trend} coords={road} /> : <StreakGrid trend={trend} stats={stats} />}
     {runs.length > 0 && <Box role="group" aria-label="연승·연패별 횟수" sx={{
-      position: "absolute", left: road ? 8 : 31, right: 5, bottom: road ? "calc(100% - 21px)" : `min(calc(100% - 24px), ${(peak + 1) * cell}px)`,
+      position: "absolute", left: road ? 8 : 31, right: 5, bottom: road ? "calc(100% - 29px)" : `min(calc(100% - 24px), ${(peak + 1) * cell}px)`,
       display: "flex", gap: "7px", overflowX: "auto", scrollbarWidth: "thin", whiteSpace: "nowrap",
       fontSize: 12, fontWeight: 600, lineHeight: "18px",
     }}>
@@ -156,7 +150,7 @@ export default function GhTrendPopup({ board, comparison, front, onFront }) {
     observer.observe(element.parentElement);
     resize();
     return () => observer.disconnect();
-  }, []);
+  }, [roadMode]);
 
   function start(event) {
     if (!event.isPrimary || event.button !== 0) return;
@@ -180,7 +174,8 @@ export default function GhTrendPopup({ board, comparison, front, onFront }) {
   const title = `${board}매 그래프`;
   return <Box role="dialog" aria-label={title} ref={panel} style={position} onPointerDown={() => onFront(board)}
     sx={{ position: position ? "absolute" : "relative", flexShrink: 0, zIndex: theme => theme.zIndex.drawer + (front ? 2 : 1),
-      width, height, maxWidth: "100%", maxHeight: "calc(100dvh - 12px)", boxSizing: "border-box",
+      width: roadMode ? roadWidth : graphWidth, height, boxSizing: "border-box",
+      ...(!roadMode && { maxWidth: "100%", maxHeight: "calc(100dvh - 12px)" }),
       display: "grid", gridTemplateRows: "28px minmax(0, 1fr)", overflow: "hidden", bgcolor: "#fff",
       color: ink, borderRadius: 2, border: "1px solid #536171", boxShadow: 10, fontVariantNumeric: "tabular-nums" }}>
     <Box sx={{ display: "flex", bgcolor: "#25313f", color: "#fff", alignItems: "center" }}>
@@ -204,7 +199,7 @@ export default function GhTrendPopup({ board, comparison, front, onFront }) {
           fontSize: 18, cursor: "pointer", "&:hover": { bgcolor: "#455569" } }}>×</Box>
     </Box>
     {summary && stats && trend ? (
-      <Box sx={{ display: "grid", gridTemplateColumns: "90px minmax(0, 1fr)", minHeight: 0, gridTemplateRows: "minmax(0, 1fr)" }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: `${summaryWidth}px minmax(0, 1fr)`, minHeight: 0, gridTemplateRows: "minmax(0, 1fr)" }}>
         <Summary summary={summary} streak={trend.at(-1)?.streak} stats={stats} />
         {trend.length ? <TrendChart trend={trend} stats={stats} road={roadMode ? comparison.trendRoad : null} /> : <Empty>발동픽 대기</Empty>}
       </Box>
