@@ -97,7 +97,7 @@ const GH_FRONT_COLUMN_GAP = 11;
 const GH_CONTROL_WIDTH = 372;
 const GH_TIE_COLOR = "#00894d";
 
-function GoalStatusBar({ chartLocks, roundState, autoStatus, gameSlots, gameId, onSlotSelect, slotSelectionBlocked }) {
+function GoalStatusBar({ chartLocks, roundState, replayGeumgang, autoStatus, gameSlots, gameId, onSlotSelect, slotSelectionBlocked }) {
   const settingsBlocked = slotSelectionBlocked || autoStatus.running || gameSlots.some(slot => slot.auto_running);
   const items = buildGoalStatusItems(
     roundState?.strategy_goals,
@@ -159,7 +159,8 @@ function GoalStatusBar({ chartLocks, roundState, autoStatus, gameSlots, gameId, 
         {["10A/10G", "6A/6G", "금강석", "16", "112", "DGT", "HZ", "TN9"].map(label =>
           ["6A/6G", "10A/10G"].includes(label)
             ? <GhGroupSettings autoZ={chartLocks.gameId === gameId && chartLocks[label.startsWith("6") ? 6 : 10]} key={label} label={label} blocked={settingsBlocked} />
-            : label === "금강석" ? <GhGeumgangSettings key={label} blocked={settingsBlocked} />
+            : label === "금강석" ? <GhGeumgangSettings key={replayGeumgang?.gameId ?? label}
+              blocked={settingsBlocked} replay={replayGeumgang} />
             : label === "HZ"
               ? <GhHzSettings key={label} blocked={settingsBlocked} />
               : <button key={label} type="button" disabled title={label + " 준비 중"}>{label}</button>
@@ -731,6 +732,7 @@ function GhRoundAmountTable({
         open={detailOpen}
         onClose={() => setDetailSelection(null)}
         round={detailSelection === null ? null : detailSelection.index + 1}
+        replayMinimum={replaying ? roundState?.shoe_boards?.tn999_road?.replay_minimum ?? null : undefined}
         wager={selectedBetCell}
         summary={selectedBetCell?.pick_summary}
       />
@@ -2789,6 +2791,11 @@ export default function GhUserGamePage() {
       </Box>
       <GoalStatusBar
         chartLocks={chartLocks}
+        replayGeumgang={replay.active ? {
+          gameId: replay.sourceGameId,
+          settings: (roundStateLower?.user_options_snapshot ?? config?.user_options_snapshot)?.config?.geumgang_settings,
+          minimum: roundState?.shoe_boards?.tn999_road?.replay_minimum,
+        } : null}
         roundState={roundState}
         autoStatus={autoStatus}
         gameSlots={gameSlots}

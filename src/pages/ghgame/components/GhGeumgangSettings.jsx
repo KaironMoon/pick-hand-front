@@ -173,15 +173,15 @@ const PatternRow = memo(function PatternRow({
   </tr>;
 });
 
-export default function GhGeumgangSettings({ blocked }) {
+export default function GhGeumgangSettings({ blocked, replay = null }) {
   const { open, setOpen, draft, setDraft, locked, loading, saving, error, persist } =
-    useGhStrategySettings(GH_GAMES_API.GEUMGANG_SETTINGS, blocked);
+    useGhStrategySettings(GH_GAMES_API.GEUMGANG_SETTINGS, blocked, replay);
   const [expanded, setExpanded] = useState(false);
   const [rowNumber, setRowNumber] = useState(null);
   const [editing, setEditing] = useState(false);
   const [editError, setEditError] = useState("");
   const [hovered, setHovered] = useState(null);
-  const result = usePatternDuplicates(draft.patterns, open && expanded && !loading);
+  const result = usePatternDuplicates(draft.patterns, open && expanded && !loading && !replay);
   const related = result?.duplicates?.[hovered];
   const selectedRow = draft.patterns?.[rowNumber] || emptyRow;
   const clearRow = !!(selectedRow.cells.trim() || selectedRow.pick || selectedRow.wall_end || !selectedRow.reverse);
@@ -269,8 +269,12 @@ export default function GhGeumgangSettings({ blocked }) {
       </DialogTitle>
       <DialogContent dividers>
 
-        {locked && !loading && !error && <Alert severity="info">게임 중에는 설정을 변경할 수 없습니다.</Alert>}
-        {loading ? "불러오는 중…" : <>
+        {replay ? <Alert severity="info">
+          리플레이 #{replay.gameId} · 저장된 설정만 표시합니다. 변경할 수 없습니다.
+          {replay.minimum && ` · ${replay.minimum}볼패턴`}
+        </Alert> : locked && !loading && !error && <Alert severity="info">게임 중에는 설정을 변경할 수 없습니다.</Alert>}
+        {replay && !replay.settings ? <Alert severity="warning">이 게임에는 저장된 금강석 설정이 없습니다.</Alert>
+          : loading ? "불러오는 중…" : <>
           <fieldset className="geumgang" disabled={locked || saving}>
             <div className="gg-modes">
               {modes.map(([key, trigger, priority], i) => (
@@ -313,41 +317,45 @@ export default function GhGeumgangSettings({ blocked }) {
               </div>
             </div>
           </fieldset>
-          <Box sx={{ fontSize: 12, color: "#45576a", lineHeight: 1.65 }}>
-            <RoundGuide />
-            목표획득은 슈 누적 순이익 기준이며 0P 또는 빈칸이면 제한이 없습니다.
-            <div>와일드1은 진행 중인 마지막 줄을 제외하고, 선택한 색상에서 완성된 최근 L줄만 셉니다. 모든 줄이 조건을 만족하면 초록점에 한 번 배팅합니다.
-              황점 조건에서 미적중하면 다음 단계로 초록점에 한 번 더 배팅합니다. 이후에는 조건이 깨졌다가 다시 충족될 때까지 기다립니다.</div>
-            <div>와일드1의 두 조건은 배팅설정을 공유하고 각 스택은 따로 진행합니다. 와일드2는 메인 금강석 최종픽이 설정한 횟수만큼 연속 적중하면 다음 발동픽 방향으로 배팅합니다.</div>
-          </Box>
-          <details style={{ fontSize: 13, padding: "8px 0" }}>
-            <summary style={{ cursor: "pointer", color: "#143f70" }}>반복·반전 패턴 예시 1~18</summary>
-            <img src={patternGuide} alt="금강석 시트의 반복·반전 예시" style={{ maxWidth: "100%", marginTop: 8 }} />
-          </details>
+          {!replay && <>
+            <Box sx={{ fontSize: 12, color: "#45576a", lineHeight: 1.65 }}>
+              <RoundGuide />
+              목표획득은 슈 누적 순이익 기준이며 0P 또는 빈칸이면 제한이 없습니다.
+              <div>와일드1은 새 줄의 첫 공이 나오면 같은 색으로 완성된 이전 L줄을 확인합니다. 모두 조건을 만족하면 두 번째 공에 초록점으로 배팅합니다.
+                황점 조건에서 미적중하면 세 번째 공에만 다음 단계 금액으로 초록점에 한 번 더 배팅합니다. 새 줄마다 조건을 다시 확인합니다.</div>
+              <div>와일드1의 두 조건은 배팅설정을 공유하고 각 스택은 따로 진행합니다. 와일드2는 메인 금강석 최종픽이 설정한 횟수만큼 연속 적중하면 다음 발동픽 방향으로 배팅합니다.</div>
+            </Box>
+            <details style={{ fontSize: 13, padding: "8px 0" }}>
+              <summary style={{ cursor: "pointer", color: "#143f70" }}>반복·반전 패턴 예시 1~18</summary>
+              <img src={patternGuide} alt="금강석 시트의 반복·반전 예시" style={{ maxWidth: "100%", marginTop: 8 }} />
+            </details>
+          </>}
           <Button ref={toggleRef} variant="contained" sx={{ bgcolor: "#143f70", color: "#fff", mt: 1 }}
             aria-expanded={expanded} aria-controls={expanded ? "gg-patterns" : undefined}
             onClick={() => setExpanded(!expanded)}>
             특수패턴 {expanded ? "접기 ▲" : "펼치기 ▼"}
           </Button>
           {expanded && <fieldset id="gg-patterns" className="geumgang" disabled={locked || saving}>
-            <div className="gg-legend">
-              <span>클릭 순서</span> 빈칸 → <span className="gg-dot" data-color="초">초</span> →
-              <span className="gg-dot" data-color="황">황</span> → 빈칸
-              <span>‘반’을 누르면 반전이 해제됩니다.</span>
-            </div>
-            <div className="gg-wall-guide">
-              <strong>앞벽치기</strong>
-              <div>반복 구간의 마지막 칸을 <b>0.5초</b> 길게 누르면 첫 칸부터 파란 테두리가 생깁니다.
-                테두리 안의 아무 칸이나 길게 누르면 해제되고, 바깥 칸을 길게 누르면 그 칸까지 구간이 늘어납니다.
-                <div>파란 구간은 한 번 이상 반복되고 나머지는 그대로 일치해야 합니다.
-                  <span className="gg-wall-example"><b>초초황황</b>초 → <b>초초황황</b><b>초초황황</b>초</span>
+            {!replay && <>
+              <div className="gg-legend">
+                <span>클릭 순서</span> 빈칸 → <span className="gg-dot" data-color="초">초</span> →
+                <span className="gg-dot" data-color="황">황</span> → 빈칸
+                <span>‘반’을 누르면 반전이 해제됩니다.</span>
+              </div>
+              <div className="gg-wall-guide">
+                <strong>앞벽치기</strong>
+                <div>반복 구간의 마지막 칸을 <b>0.5초</b> 길게 누르면 첫 칸부터 파란 테두리가 생깁니다.
+                  테두리 안의 아무 칸이나 길게 누르면 해제되고, 바깥 칸을 길게 누르면 그 칸까지 구간이 늘어납니다.
+                  <div>파란 구간은 한 번 이상 반복되고 나머지는 그대로 일치해야 합니다.
+                    <span className="gg-wall-example"><b>초초황황</b>초 → <b>초초황황</b><b>초초황황</b>초</span>
+                  </div>
                 </div>
               </div>
-            </div>
-            <p className="gg-row-guide">번호를 누르면 해당 행을 초기화합니다. 빈 행의 번호를 누르면 {patternRows}번까지 한 칸씩 위로 이동합니다.</p>
-            {result?.failed
-              ? <Alert severity="warning">중복 패턴을 확인하지 못했습니다. 표를 접었다 다시 펼쳐 주세요.</Alert>
-              : <p className="gg-row-guide"><strong className="gg-duplicate-label">빨간 번호</strong>에 마우스를 올리면 동일 패턴·반전·앞벽치기를 포함하여 중복되는 행이 함께 깜박입니다.</p>}
+              <p className="gg-row-guide">번호를 누르면 해당 행을 초기화합니다. 빈 행의 번호를 누르면 {patternRows}번까지 한 칸씩 위로 이동합니다.</p>
+              {result?.failed
+                ? <Alert severity="warning">중복 패턴을 확인하지 못했습니다. 표를 접었다 다시 펼쳐 주세요.</Alert>
+                : <p className="gg-row-guide"><strong className="gg-duplicate-label">빨간 번호</strong>에 마우스를 올리면 동일 패턴·반전·앞벽치기를 포함하여 중복되는 행이 함께 깜박입니다.</p>}
+            </>}
             <div className="gg-tables">
               {tableStarts.map(start => {
                 const label = `특수패턴 지정 · ${start}~${start + rowsPerTable - 1}번`;

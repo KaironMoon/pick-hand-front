@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import apiCaller from "@/services/api-caller";
 
-export default function useGhStrategySettings(endpoint, blocked) {
+export default function useGhStrategySettings(endpoint, blocked, replay = null) {
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState({});
   const [draft, setDraft] = useState({});
@@ -9,7 +9,9 @@ export default function useGhStrategySettings(endpoint, blocked) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const replaying = replay !== null;
   useEffect(() => {
+    if (replaying) return;
     let active = true;
     setLoading(true);
     apiCaller.get(endpoint).then(({ data }) => {
@@ -25,9 +27,9 @@ export default function useGhStrategySettings(endpoint, blocked) {
       }
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [open, endpoint]);
+  }, [open, endpoint, replaying]);
 
-  const locked = blocked || playing;
+  const locked = replaying || blocked || playing;
   const persist = async (remove) => {
     if (saving) return;
     if (locked || loading || (!remove && saved === draft)) {
@@ -49,5 +51,9 @@ export default function useGhStrategySettings(endpoint, blocked) {
       setSaving(false);
     }
   };
+  if (replaying) {
+    const recorded = replay.settings ?? {};
+    return { open, setOpen, saved: recorded, draft: recorded, locked, loading: false, saving: false, error: "", persist };
+  }
   return { open, setOpen, saved, draft, setDraft, locked, loading, saving, error, persist };
 }

@@ -26,7 +26,7 @@ const beadCellPixels = 19;
 const baseColumns = 48;
 const roadHeight = 6 * cellSize;
 
-function useTn999Pattern(readOnly) {
+function useTn999Pattern(readOnly, replayMinimum) {
   const [minimum, setMinimum] = useAtom(tn999MinimumAtom);
   const [status, setStatus] = useState("loading");
 
@@ -55,7 +55,7 @@ function useTn999Pattern(readOnly) {
     }
   }
 
-  return { minimum: readOnly ? null : minimum, status, save, retry: () => setStatus("loading") };
+  return { minimum: readOnly ? replayMinimum ?? null : minimum, status, save, retry: () => setStatus("loading") };
 }
 
 const geumgangModes = {
@@ -274,7 +274,7 @@ function PatternStats({ road, name }) {
 }
 
 export default function GhTn999Preview({ road, readOnly = false }) {
-  const settings = useTn999Pattern(readOnly);
+  const settings = useTn999Pattern(readOnly, road?.replay_minimum);
   const columns = Math.max(baseColumns, road?.columns ?? 0);
   const boardStyle = {
     minWidth: 0, p: 1.25, boxSizing: "content-box", maxWidth: columns * maxCellPixels,

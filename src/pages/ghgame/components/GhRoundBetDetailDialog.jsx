@@ -41,8 +41,9 @@ function wagerTitle(bet) {
     { hit: "적중", miss: "미적중" }[bet.status]].filter(Boolean).join(" · ");
 }
 
-function StrategyWagerTable({ detail }) {
-  const minimum = useAtomValue(tn999MinimumAtom);
+function StrategyWagerTable({ detail, replayMinimum }) {
+  const liveMinimum = useAtomValue(tn999MinimumAtom);
+  const minimum = replayMinimum === undefined ? liveMinimum : replayMinimum;
   const wagers = detail?.strategy_wagers ?? {};
   const held = detail?.bet_unavailable_reason;
   return <Box sx={{ overflowX: "auto", mb: 2 }}>
@@ -80,7 +81,7 @@ function StrategyWagerTable({ detail }) {
 
 const sectionStyle = { display: "grid", gap: 1.5, py: 2 };
 
-export default function GhRoundBetDetailDialog({ open, onClose, round, summary, wager }) {
+export default function GhRoundBetDetailDialog({ open, onClose, round, summary, wager, replayMinimum }) {
   const s = summary;
   const pick = s?.pick === "B" ? "Banker" : s?.pick === "P" ? "Player" : "";
   const mode = labels[s?.mode];
@@ -100,7 +101,7 @@ export default function GhRoundBetDetailDialog({ open, onClose, round, summary, 
   return <Dialog open={open} onClose={onClose} fullWidth maxWidth="md" aria-labelledby="gh-round-bet-detail-title">
     <DialogTitle id="gh-round-bet-detail-title">{round}회차 배팅 상세</DialogTitle>
     <DialogContent dividers>
-      <StrategyWagerTable detail={wager?.bet_detail} />
+      <StrategyWagerTable detail={wager?.bet_detail} replayMinimum={replayMinimum} />
       <Divider />
       {(s || !wager?.group_bets?.length) && <Box component="section" sx={sectionStyle}>
         {s ? <>
