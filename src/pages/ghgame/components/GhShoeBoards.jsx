@@ -125,6 +125,7 @@ function useComparison(board, shoe, gameId, setFront, replaying, saved) {
       setShowGraph(value => !value);
     },
     trend: current?.trend,
+    trendRoad: current?.trend_road,
     stats: current?.trend_stats,
     failed: current?.failed,
     picks: showPick ? current : null,

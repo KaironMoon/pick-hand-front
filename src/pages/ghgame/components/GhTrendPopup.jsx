@@ -38,14 +38,44 @@ function Summary({ summary, streak, stats }) {
   </Box>;
 }
 
-function TrendChart({ trend, stats }) {
+function TrendRoad({ trend, coords }) {
+  const viewport = useRef(null);
+  const last = trend.at(-1);
+  useLayoutEffect(() => {
+    const el = viewport.current;
+    const latest = el.lastElementChild;
+    if (!latest) return;
+    if (latest.offsetLeft < el.scrollLeft) el.scrollLeft = latest.offsetLeft;
+    else if (latest.offsetLeft + latest.offsetWidth > el.scrollLeft + el.clientWidth)
+      el.scrollLeft = latest.offsetLeft + latest.offsetWidth - el.clientWidth;
+  }, [last.round, last.streak, coords]);
+
+  const size = 21;
+  return <Box ref={viewport} role="group" aria-label="적중·미적중 빅로드" sx={{
+    position: "relative", display: "grid", gridTemplateRows: `repeat(6, ${size}px)`,
+    gridAutoColumns: size + "px", overflow: "auto", scrollbarWidth: "thin",
+    mx: "4px", mb: "9px",
+    backgroundImage: "linear-gradient(to right, #dce4ed 1px, transparent 1px), linear-gradient(#dce4ed 1px, transparent 1px)",
+    backgroundSize: `${size}px ${size}px`, backgroundAttachment: "local",
+  }}>
+    {trend.map(({ round, streak }, i) => {
+      const [row, col] = coords[i];
+      return <Box key={round} title={`${round}회 · ${Math.abs(streak)}${streak > 0 ? "연승" : "연패"}`}
+        sx={{ gridRow: row + 1, gridColumn: col + 1, placeSelf: "center", borderRadius: "50%",
+          width: 18, height: 18, lineHeight: "18px", textAlign: "center", fontSize: 10,
+          fontWeight: 700, bgcolor: streak > 0 ? hit : miss }}>{round}</Box>;
+    })}
+  </Box>;
+}
+
+function TrendChart({ trend, stats, road }) {
   const peak = Math.max(stats.max_wins, stats.max_losses);
   const runs = stats.runs || [];
   return <Box sx={{ position: "relative", display: "grid", minWidth: 0, minHeight: 0,
-    gridTemplateRows: "minmax(0, 1fr)", pt: runs.length && peak >= 9 ? "24px" : 0 }}>
-    <StreakGrid trend={trend} stats={stats} />
+    gridTemplateRows: "minmax(0, 1fr)", pt: road || (runs.length && peak >= 9) ? "24px" : 0 }}>
+    {road ? <TrendRoad trend={trend} coords={road} /> : <StreakGrid trend={trend} stats={stats} />}
     {runs.length > 0 && <Box role="group" aria-label="연승·연패별 횟수" sx={{
-      position: "absolute", left: 31, right: 5, bottom: `min(calc(100% - 24px), ${(peak + 1) * cell}px)`,
+      position: "absolute", left: road ? 8 : 31, right: 5, bottom: road ? "calc(100% - 21px)" : `min(calc(100% - 24px), ${(peak + 1) * cell}px)`,
       display: "flex", gap: "7px", overflowX: "auto", scrollbarWidth: "thin", whiteSpace: "nowrap",
       fontSize: 12, fontWeight: 600, lineHeight: "18px",
     }}>
@@ -105,6 +135,12 @@ function StreakGrid({ trend, stats }) {
 
 export default function GhTrendPopup({ board, comparison, front, onFront }) {
   const { summary, stats, trend, failed, strategy, toggleGraph } = comparison;
+  const modeKey = `gh-trend:${board}:view`;
+  const [roadMode, setRoadMode] = useState(() => sessionStorage.getItem(modeKey) === "road");
+  function toggleView() {
+    sessionStorage.setItem(modeKey, roadMode ? "graph" : "road");
+    setRoadMode(!roadMode);
+  }
   const panel = useRef(null);
   const drag = useRef(null);
   const key = `gh-trend:${board}:chart-position`;
@@ -157,6 +193,12 @@ export default function GhTrendPopup({ board, comparison, front, onFront }) {
           textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{strategy}</Box>
         {summary && <strong style={{ marginLeft: "auto" }}>{summary.win_rate}%</strong>}
       </Box>
+      <Box component="button" type="button" onClick={toggleView}
+        sx={{ px: 1, height: 21, borderRadius: "4px", border: "1px solid #8197ad",
+          bgcolor: "#354b61", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer",
+          "&:hover": { bgcolor: "#476583" } }}>
+        {roadMode ? "그래프" : "빅로드"}
+      </Box>
       <Box component="button" type="button" aria-label={`${title} 닫기`} onClick={toggleGraph}
         sx={{ width: 28, height: 28, background: "transparent", color: "inherit", border: 0,
           fontSize: 18, cursor: "pointer", "&:hover": { bgcolor: "#455569" } }}>×</Box>
@@ -164,7 +206,7 @@ export default function GhTrendPopup({ board, comparison, front, onFront }) {
     {summary && stats && trend ? (
       <Box sx={{ display: "grid", gridTemplateColumns: "90px minmax(0, 1fr)", minHeight: 0, gridTemplateRows: "minmax(0, 1fr)" }}>
         <Summary summary={summary} streak={trend.at(-1)?.streak} stats={stats} />
-        {trend.length ? <TrendChart trend={trend} stats={stats} /> : <Empty>발동픽 대기</Empty>}
+        {trend.length ? <TrendChart trend={trend} stats={stats} road={roadMode ? comparison.trendRoad : null} /> : <Empty>발동픽 대기</Empty>}
       </Box>
     ) : <Empty>{failed ? "조회 실패" : "조회 중"}</Empty>}
   </Box>;
