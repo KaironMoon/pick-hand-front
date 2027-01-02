@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Box } from "@mui/material";
+import { useRoadPattern } from "./roadPattern";
+import { PatternError, RoadPatterns } from "./GhRoadPatterns";
 
 const cell = 15;
 const graphWidth = 520;
@@ -62,24 +64,29 @@ function TrendRoad({ trend, coords }) {
   </Box>;
 }
 
-function TrendChart({ trend, stats, road }) {
-  const peak = Math.max(stats.max_wins, stats.max_losses);
-  const runs = stats.runs || [];
-  return <Box sx={{ position: "relative", display: "grid", minWidth: 0, minHeight: 0,
-    gridTemplateRows: "minmax(0, 1fr)", pt: road || (runs.length && peak >= 9) ? "24px" : 0 }}>
-    {road ? <TrendRoad trend={trend} coords={road} /> : <StreakGrid trend={trend} stats={stats} />}
-    {runs.length > 0 && <Box role="group" aria-label="연승·연패별 횟수" sx={{
-      position: "absolute", left: road ? 8 : 31, right: 5, bottom: road ? "calc(100% - 29px)" : `min(calc(100% - 24px), ${(peak + 1) * cell}px)`,
-      display: "flex", gap: "7px", overflowX: "auto", scrollbarWidth: "thin", whiteSpace: "nowrap",
-      fontSize: 12, fontWeight: 600, lineHeight: "18px",
-    }}>
+function RunCounts({ runs, road = false }) {
+  if (!runs?.length) return null;
+  return <Box role="group" aria-label="연승·연패별 횟수" sx={{
+    display: "flex", gap: "7px", overflowX: "auto", scrollbarWidth: "thin", whiteSpace: "nowrap",
+    fontSize: 12, fontWeight: 600, lineHeight: "18px",
+  }}>
       {runs.map(({ streak, count }) => (
         <span key={streak} title={`${Math.abs(streak)}${streak > 0 ? "연승" : "연패"} ${count}회`}
-          style={{ color: streak > 0 ? "#00A627" : "#EB9700" }}>
+          style={{ color: streak > 0 ? (road ? "#37d677" : "#00A627") : (road ? "#ffdc45" : "#EB9700") }}>
           {Math.abs(streak)}{streak > 0 ? "H" : "M"}-{count}
         </span>
       ))}
-    </Box>}
+  </Box>;
+}
+
+function TrendChart({ trend, stats }) {
+  const peak = Math.max(stats.max_wins, stats.max_losses);
+  return <Box sx={{ position: "relative", display: "grid", minWidth: 0, minHeight: 0,
+    gridTemplateRows: "minmax(0, 1fr)", pt: stats.runs?.length && peak >= 9 ? "24px" : 0 }}>
+    <StreakGrid trend={trend} stats={stats} />
+    <Box sx={{ position: "absolute", left: 31, right: 5, bottom: `min(calc(100% - 24px), ${(peak + 1) * cell}px)` }}>
+      <RunCounts runs={stats.runs} />
+    </Box>
   </Box>;
 }
 
@@ -129,6 +136,8 @@ function StreakGrid({ trend, stats }) {
 
 export default function GhTrendPopup({ board, comparison, front, onFront }) {
   const { summary, stats, trend, failed, strategy, toggleGraph } = comparison;
+  const [minimum, setMinimum] = useState(null);
+  const settings = useRoadPattern(minimum, setMinimum, board, comparison.replaying);
   const modeKey = `gh-trend:${board}:view`;
   const [roadMode, setRoadMode] = useState(() => sessionStorage.getItem(modeKey) === "road");
   function toggleView() {
@@ -172,9 +181,10 @@ export default function GhTrendPopup({ board, comparison, front, onFront }) {
   }
 
   const title = `${board}매 그래프`;
+  const headerHeight = settings.status.endsWith("Error") ? 100 : 52;
   return <Box role="dialog" aria-label={title} ref={panel} style={position} onPointerDown={() => onFront(board)}
     sx={{ position: position ? "absolute" : "relative", flexShrink: 0, zIndex: theme => theme.zIndex.drawer + (front ? 2 : 1),
-      width: roadMode ? roadWidth : graphWidth, height, boxSizing: "border-box",
+      width: roadMode ? roadWidth : graphWidth, height: height + headerHeight - (roadMode ? 52 : 0), boxSizing: "border-box",
       ...(!roadMode && { maxWidth: "100%", maxHeight: "calc(100dvh - 12px)" }),
       display: "grid", gridTemplateRows: "28px minmax(0, 1fr)", overflow: "hidden", bgcolor: "#fff",
       color: ink, borderRadius: 2, border: "1px solid #536171", boxShadow: 10, fontVariantNumeric: "tabular-nums" }}>
@@ -198,12 +208,26 @@ export default function GhTrendPopup({ board, comparison, front, onFront }) {
         sx={{ width: 28, height: 28, background: "transparent", color: "inherit", border: 0,
           fontSize: 18, cursor: "pointer", "&:hover": { bgcolor: "#455569" } }}>×</Box>
     </Box>
-    {summary && stats && trend ? (
-      <Box sx={{ display: "grid", gridTemplateColumns: `${summaryWidth}px minmax(0, 1fr)`, minHeight: 0, gridTemplateRows: "minmax(0, 1fr)" }}>
-        <Summary summary={summary} streak={trend.at(-1)?.streak} stats={stats} />
-        {trend.length ? <TrendChart trend={trend} stats={stats} road={roadMode ? comparison.trendRoad : null} /> : <Empty>발동픽 대기</Empty>}
+    <Box sx={{ display: "grid", gridTemplateColumns: `${summaryWidth}px minmax(0, 1fr)`, gridTemplateRows: `${headerHeight}px minmax(0, 1fr)` }}>
+      {summary && stats && <Box sx={{ display: "grid", gridColumn: 1, gridRow: roadMode ? "1 / 3" : 2, minHeight: 0 }}>
+        <Summary summary={summary} streak={trend?.at(-1)?.streak} stats={stats} />
+      </Box>}
+      <Box sx={{ gridColumn: roadMode ? 2 : "1 / 3", gridRow: 1, bgcolor: "#080b0f", color: "#edf1f5",
+        overflowX: "auto", px: 1, fontSize: 12, fontWeight: 700 }}>
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 1, minWidth: roadMode ? 0 : "max-content", height: 52 }}>
+          {roadMode && <Box sx={{ flex: 1, minWidth: 0 }}><RunCounts runs={stats?.runs} road /></Box>}
+          <RoadPatterns label={title} patterns={comparison.patterns} settings={settings}
+            readOnly={comparison.replaying} compact />
+        </Box>
+        <PatternError settings={settings} />
       </Box>
-    ) : <Empty>{failed ? "조회 실패" : "조회 중"}</Empty>}
+      <Box sx={{ gridRow: 2, gridColumn: summary && stats ? 2 : "1 / 3", display: "grid", minHeight: 0 }}>
+        {!summary || !stats || !trend ? <Empty>{failed ? "조회 실패" : "조회 중"}</Empty>
+          : !trend.length ? <Empty>발동픽 대기</Empty>
+          : roadMode ? <TrendRoad trend={trend} coords={comparison.trendRoad} />
+          : <TrendChart trend={trend} stats={stats} />}
+      </Box>
+    </Box>
   </Box>;
 }
 

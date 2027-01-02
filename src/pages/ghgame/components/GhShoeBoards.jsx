@@ -126,6 +126,8 @@ function useComparison(board, shoe, gameId, setFront, replaying, saved) {
     },
     trend: current?.trend,
     trendRoad: current?.trend_road,
+    patterns: current?.trend_patterns,
+    replaying,
     stats: current?.trend_stats,
     failed: current?.failed,
     picks: showPick ? current : null,

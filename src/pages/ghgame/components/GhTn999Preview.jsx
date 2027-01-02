@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useAtom } from "jotai";
 import { tn999MinimumAtom } from "../tn999-pattern";
 import { Box } from "@mui/material";
-import { GH_GAMES_API } from "@/constants/api-url";
-import apiCaller from "@/services/api-caller";
+import { patternColor, patternNames, useRoadPattern } from "./roadPattern";
+import { PatternError, RoadPatterns } from "./GhRoadPatterns";
 import tn999Title from "@/assets/tn999-title.png";
 
 const badgeColors = { P: "#06f", B: "#ed300a", N: "#595959" };
@@ -18,45 +18,11 @@ function PickBadge({ value }) {
 const resultColors = { hit: "#32cd32", miss: "#ffff00" };
 const geumgangBorders = { hit: "#FF0000", miss: "#0066FF" };
 
-const patternColor = code => code === "BL" ? "#80deea" : "#c9b6f5";
-const patternNames = { D: "데칼", G: "그림자", T: "그림패턴", DG: "DG", BL: "알패턴" };
 const cellSize = 22; // SVG 내부 좌표
 const maxCellPixels = 23;
 const beadCellPixels = 19;
 const baseColumns = 48;
 const roadHeight = 6 * cellSize;
-
-function useTn999Pattern(readOnly, replayMinimum) {
-  const [minimum, setMinimum] = useAtom(tn999MinimumAtom);
-  const [status, setStatus] = useState("loading");
-
-  useEffect(() => {
-    if (readOnly || status !== "loading") return;
-    let active = true;
-    apiCaller.get(GH_GAMES_API.TN999_PATTERN).then(({ data }) => {
-      if (!active) return;
-      setMinimum(data.minimum);
-      setStatus("ready");
-    }).catch(() => {
-      if (active) setStatus("loadError");
-    });
-    return () => { active = false; };
-  }, [status, setMinimum, readOnly]);
-  useEffect(() => () => setMinimum(null), [setMinimum]);
-
-  async function save(value) {
-    setStatus("saving");
-    try {
-      const { data } = await apiCaller.put(GH_GAMES_API.TN999_PATTERN, { minimum: value });
-      setMinimum(data.minimum);
-      setStatus("ready");
-    } catch {
-      setStatus("saveError");
-    }
-  }
-
-  return { minimum: readOnly ? replayMinimum ?? null : minimum, status, save, retry: () => setStatus("loading") };
-}
 
 const geumgangModes = {
   금강석1: "연발없음 승률",
@@ -97,10 +63,9 @@ function StackStatus({ info, finalPick = false }) {
 function PatternBoard({ road, columns, readOnly, settings, preview }) {
   const name = preview ? road.status.name : "TN999";
   const [showRounds, setShowRounds] = useState(false);
-  const { minimum, status, save, retry } = settings;
+  const { minimum } = settings;
   const patterns = road.patterns;
   const matches = { D: patterns?.D, G: patterns?.G, DG: patterns?.DG, ...patterns?.[minimum] };
-  const active = Object.keys(patternNames).filter(code => matches[code]?.length);
   const container = useRef(null);
   const [boardWidth, setBoardWidth] = useState(0);
   useEffect(() => {
@@ -125,48 +90,8 @@ function PatternBoard({ road, columns, readOnly, settings, preview }) {
       <span style={{ color: "#00b765" }}>초록점 픽 <PickBadge value={road.pick || "N"} /></span>
       <span style={{ color: "#ffcf00" }}>황점 픽 <PickBadge value={road.yellow_pick || "N"} /></span>
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 1, ml: "auto" }}>
-        <Box role="group" aria-label={(preview ? name : "TN") + " 패턴 감지"} sx={{ display: "flex", flexWrap: "wrap", gap: "5px" }}>
-          {Object.entries(patternNames).map(([code, name]) => {
-            const detected = active.includes(code);
-            const title = name + (detected ? " 감지" : " 미감지");
-            const key = code === "T" || code === "BL" ? code + minimum : code;
-            const hits = patterns?.hit_streaks?.[key];
-            const pick = patterns?.next_picks?.[key];
-            const pickTitle = pick && `${name} ${pick.color === "G" ? "초록점" : "황점"} ${pick.side}픽`;
-            return <Box key={code} sx={{ display: "grid", gridTemplateRows: "20px 26px", gap: "3px",
-              width: 54, boxSizing: "border-box", p: "3px", bgcolor: pick ? "#171a20" : "#121418", borderRadius: "5px" }}>
-              <Box sx={{ display: "flex", alignItems: "center", justifyContent: hits ? "space-between" : "center" }}>
-                <Box component="span" role="img" aria-label={title} title={title}
-                  sx={{ display: "grid", placeItems: "center", width: 23, height: 20,
-                    boxSizing: "border-box", fontSize: 12, borderRadius: "3px", border: "1px solid",
-                    borderColor: detected ? patternColor(code) : "#626975", bgcolor: detected ? patternColor(code) : "#171a20",
-                    color: detected ? "#21123b" : "#abb2bf" }}>{code}</Box>
-                {hits > 0 && <Box component="span" aria-label={`${name} ${hits}연속 적중`}
-                  sx={{ color: "#32cd32", fontSize: hits >= 10 ? 11 : 12, lineHeight: "16px" }}>{hits}H</Box>}
-              </Box>
-              {pick && <Box component="span" role="img" aria-label={pickTitle} title={pickTitle}
-                sx={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "5px",
-                  bgcolor: pick.side === "B" ? "#df2922" : "#1260f2", borderRadius: "5px",
-                  color: "#fff", font: "900 20px/1 Arial, sans-serif" }}>
-                <Box component="span" aria-hidden="true" sx={{ width: 10, height: 10, borderRadius: "50%",
-                  bgcolor: pick.color === "G" ? "#32dc63" : "#ffe52a", boxShadow: "0 0 0 1px #0006" }} />
-                {pick.side}
-              </Box>}
-            </Box>;
-          })}
-        </Box>
-        {!preview && <Box role="group" aria-label="TN 빅로드 패턴" sx={{ display: "flex", gap: 1 }}>
-          {[3, 4].map(size => (
-            <Box component="label" key={size} sx={{ display: "flex", alignItems: "center", gap: 0.25,
-              fontSize: 13, cursor: "pointer", minHeight: 26 }}>
-              <input type="checkbox" checked={minimum === size}
-                disabled={readOnly || (status !== "ready" && status !== "saveError")}
-                onChange={event => save(event.target.checked ? size : null)}
-                style={{ margin: 0, cursor: "pointer", accentColor: "#1565c0", colorScheme: "dark" }} />
-              {size}볼패턴
-            </Box>
-          ))}
-        </Box>}
+        <RoadPatterns label={preview ? name : "TN"} patterns={patterns} settings={settings}
+          readOnly={readOnly} controls={!preview} />
         <Box component="button" type="button" aria-pressed={showRounds} onClick={() => setShowRounds(value => !value)}
           sx={{ border: "1px solid #74859a", borderRadius: 1, px: 1, height: 26,
             cursor: "pointer", bgcolor: showRounds ? "#1565c0" : "#20262e", color: "#fff", fontWeight: 700 }}>
@@ -180,12 +105,7 @@ function PatternBoard({ road, columns, readOnly, settings, preview }) {
           `${number}번${inverse ? " 반전" : ""}${repeats ? " ×" + repeats : ""}${pick ? " → " + pick : ""}`
         ).join(" · ")}
       </Box>}
-    {status === "loadError" && <Box role="alert" sx={{ color: "#ffb74d", mb: 1 }}>
-      패턴 설정을 불러오지 못했습니다. <button type="button" onClick={retry}>다시 시도</button>
-    </Box>}
-    {status === "saveError" && <Box role="alert" sx={{ color: "#ffb74d", mb: 1 }}>
-      패턴 설정을 저장하지 못했습니다. 다시 선택해 주세요.
-    </Box>}
+    <PatternError settings={settings} />
     {(preview ? ["T/BL"] : ["T", "BL"]).map(pattern => (
       <PatternRoad name={name} key={pattern} pattern={pattern} road={road} columns={columns}
         matches={matches} showRounds={showRounds} beadScale={beadScale} />
@@ -275,7 +195,9 @@ function PatternStats({ road, name }) {
 }
 
 export default function GhTn999Preview({ road, readOnly = false }) {
-  const settings = useTn999Pattern(readOnly, road?.replay_minimum);
+  const [minimum, setMinimum] = useAtom(tn999MinimumAtom);
+  const settings = useRoadPattern(minimum, setMinimum, null, readOnly, road?.replay_minimum);
+  useEffect(() => () => setMinimum(null), [setMinimum]);
   const columns = Math.max(baseColumns, road?.columns ?? 0);
   const boardStyle = {
     minWidth: 0, p: 1.25, boxSizing: "content-box", maxWidth: columns * maxCellPixels,
