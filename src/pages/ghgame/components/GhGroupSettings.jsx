@@ -1,5 +1,7 @@
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent } from "@mui/material";
 import { GH_GAMES_API } from "@/constants/api-url";
+import sixTitle from "@/assets/six-title.png";
+import tenTitle from "@/assets/ten-title.png";
 import GhStrategyRounds, { RoundGuide } from "./GhStrategyRounds";
 import useGhStrategySettings from "./useGhStrategySettings";
 import styles from "./GhGroupSettings.module.css";
@@ -76,7 +78,10 @@ function Conditions({ method, rule, board, prefix, change }) {
             i === index ? Number(event.target.value) || null : r))}>
           <option value="">없음</option>
           {numbers.map(n => <option key={n} value={n} disabled={n !== rank && rule.ranks.includes(n)}>{n}등</option>)}
-        </select>)}에만 배팅</>;
+        </select>)}에만 {pick} 배팅
+        <span className={styles.divider}>{losses}</span>
+        {rule.losses != null && <>시 {select("second_pick", "연패 후 배팅 방향", colors, dot)} 배팅 (적중 시 처음 색으로 복귀)</>}
+      </>;
     case "streak":
       return <>그래프 {select("color", "기준 색상", colors, dot)} {select("count", "연속 개수", numbers)}개일 때 {pick} 배팅
         <span className={styles.divider}>{losses} 줄 변경 시</span>
@@ -125,10 +130,10 @@ export default function GhGroupSettings({ label, blocked, autoZ }) {
   const disabled = locked || saving;
   return <>
     <Box component="button" type="button" aria-haspopup="dialog"
-      title={autoZ ? board + "매차트 자동Z 사용 중 · 수동 테스트 금액 설정" : undefined}
+      title={autoZ ? board + "매차트 자동Z 사용 중 · 수동 테스트 금액 설정" : label + " 설정"}
       onClick={() => setOpen(true)}
-      sx={{ bgcolor: saved[label]?.enabled ? "#0e693d" : "#000", cursor: "pointer" }}>
-      {label}
+      data-enabled={saved[label]?.enabled}>
+      <img src={board === 6 ? sixTitle : tenTitle} alt={board === 6 ? "六枚慶國點 (6A)" : "十枚慶國點 (10A)"} />
     </Box>
     <Dialog open={open} onClose={close} maxWidth="xl" fullWidth
       PaperProps={{ "aria-label": label + " 설정", sx: {

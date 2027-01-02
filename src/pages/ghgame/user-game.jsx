@@ -152,19 +152,17 @@ function GoalStatusBar({ chartLocks, roundState, replayGeumgang, autoStatus, gam
       })}
       <Box role="group" aria-label="전략 설정" sx={{
         display: "flex", alignItems: "center", flexWrap: "wrap", gap: "3px", ml: 0.75,
-        "& > button": { height: 28, minWidth: 35, px: 0.5, fontSize: 12, fontWeight: 700,
-          fontFamily: "inherit", color: "#fff", border: "1px solid #aaa", whiteSpace: "nowrap" },
-        "& > button:disabled": { bgcolor: "#000", cursor: "default", opacity: 1, WebkitTextFillColor: "#fff" },
+        "& > button": { display: "flex", p: 0, border: 0, cursor: "pointer", bgcolor: "#000" },
+        "& > button > img": { display: "block", height: 28 },
+        "& > button[data-enabled=true]": { boxShadow: "0 0 0 1px #00e676" },
       }}>
-        {["10A", "6A", "금강석", "16", "112", "DGT", "HZ", "TN9"].map(label =>
-          ["6A", "10A"].includes(label)
-            ? <GhGroupSettings autoZ={chartLocks.gameId === gameId && chartLocks[label.startsWith("6") ? 6 : 10]} key={label} label={label} blocked={settingsBlocked} />
-            : label === "금강석" ? <GhGeumgangSettings key={replayGeumgang?.gameId ?? label}
-              blocked={settingsBlocked} replay={replayGeumgang} />
-            : label === "HZ"
-              ? <GhHzSettings key={label} blocked={settingsBlocked} />
-              : <button key={label} type="button" disabled title={label + " 준비 중"}>{label}</button>
-        )}
+        <GhGeumgangSettings key={replayGeumgang?.gameId ?? "금강석"}
+          blocked={settingsBlocked} replay={replayGeumgang} />
+        {[6, 10].map(board => (
+          <GhGroupSettings key={board} label={board + "A"} blocked={settingsBlocked}
+            autoZ={chartLocks.gameId === gameId && chartLocks[board]} />
+        ))}
+        <GhHzSettings blocked={settingsBlocked} />
       </Box>
       {items.map((item) => {
         const text = formatGoalIndicator(item);

@@ -1,5 +1,6 @@
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
 import { GH_GAMES_API } from "@/constants/api-url";
+import hzTitle from "@/assets/hz-title.png";
 import GhStrategyRounds, { RoundGuide } from "./GhStrategyRounds";
 import useGhStrategySettings from "./useGhStrategySettings";
 
@@ -108,8 +109,8 @@ export default function GhHzSettings({ blocked }) {
   return <>
     <Box component="button" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}
       title={configured ? "HZ 사용함" : "HZ 사용안함"}
-      sx={{ cursor: "pointer", bgcolor: configured ? "#0e693d" : "#000" }}>
-      HZ
+      data-enabled={configured}>
+      <img src={hzTitle} alt="六十點 (HZ)" />
     </Box>
     <Dialog open={open} onClose={() => persist(false)} aria-labelledby="hz-title" maxWidth="xl" fullWidth
       PaperProps={{ sx: { bgcolor: "#fff", color: "#14191f", backgroundImage: "none",
