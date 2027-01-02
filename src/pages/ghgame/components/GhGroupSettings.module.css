@@ -24,13 +24,13 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.heading { gap: 12px; border-bottom: 1px solid #c6d1dd; padding-bottom: 10px; margin-bottom: 16px; }
-.heading h2 { margin: 0; font-size: 18px; }
-.heading button { background: #697787; color: white; font-weight: 700; border: 0; padding: 0 10px; }
-.heading button[aria-pressed="true"] { background: #0e693d; }
+.heading { gap: 12px; padding: 9px 10px; background: #c00000; border: 1px solid #595959; border-radius: 7px; color: #fff2de; }
+.heading h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 18px; }
+.heading button { margin-left: auto; min-width: 64px; padding: 5px; background: #5c1119; color: #fff2de; font-weight: 700; border-color: #da9b7c; }
+.heading button[aria-pressed="true"] { background: #ffdf89; color: #6d0e12; border-color: #fff0bf; }
 .layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 18px; }
-.rows h3, .amounts h3 { margin: 0; font-size: 15px; height: 44px; line-height: 34px; }
-.amounts small { color: #617389; margin-left: 4px; font-weight: 400; }
+.rows h3, .amounts h3 { margin: 0; font-size: 15px; padding: 9px 10px; border-radius: 7px 7px 0 0; background: #c00000; color: #fff2de; line-height: 20px; }
+.amounts small { color: #ffdf89; margin-left: 4px; font-weight: 400; }
 .amountRow, .row, .header {
   display: grid;
   align-items: center;

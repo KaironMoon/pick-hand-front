@@ -160,4 +160,12 @@
   grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px;
 }
 .gg-wild label { margin-top: 4px; gap: 8px; white-space: nowrap; }
-.gg-wild input { min-width: 0; width: 54px; background: #eceff3; color: #14191f; }
+.gg-wild input[type="number"] { min-width: 0; width: 54px; background: #eceff3; color: #14191f; }
+.gg-assist {
+  margin-top: 10px; padding: 8px; border-radius: 6px;
+  background: #eef4fb; color: #203d62; font-size: 12px;
+}
+.gg-assist > div { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.gg-assist > div + div { margin-top: 6px; }
+.geumgang .gg-assist label { margin: 0; gap: 4px; color: #9d1717; font-weight: 700; }
+.gg-assist select { background: white; border: 1px solid #97a4b5; color: #203d62; height: 25px; border-radius: 3px; }

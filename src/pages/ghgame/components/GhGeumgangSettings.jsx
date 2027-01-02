@@ -51,16 +51,49 @@ const tableStarts = Array.from({ length: patternRows / rowsPerTable }, (_, i) =>
 const patternColumns = 20;
 const emptyRow = { cells: "", pick: "", reverse: true };
 
+const assistRounds = Array.from({ length: 81 }, (_, i) => <option key={i} value={i}>{i}회차</option>);
+const assistRates = Array.from({ length: 101 }, (_, i) => <option key={i} value={i}>{i}%</option>);
+
+function ChartAssist({ name, value, onChange }) {
+  const update = (key, val) => onChange({ ...value, [key]: val });
+  return <div className="gg-assist" role="group" aria-label={name + " 어시"}>
+    <div>
+      <label><input type="checkbox" checked={!!value} aria-label={name + " 어시 사용"}
+        onChange={event => onChange(event.target.checked
+          ? { losses: 3, board: "6", round: 20, rate: 60 } : undefined)} />어시</label>
+      {value && <>
+        <select aria-label={name + " 어시 연패"} value={value.losses}
+          onChange={event => update("losses", Number(event.target.value))}>
+          {Array.from({ length: 9 }, (_, i) => <option key={i} value={i + 1}>{i + 1}연패</option>)}
+        </select> 시
+        <select aria-label={name + " 어시 검색 대상"} value={value.board}
+          onChange={event => update("board", event.target.value)}>
+          <option value="6">육매</option><option value="10">십매</option><option value="60">육십매</option>
+        </select>
+      </>}
+    </div>
+    {value && <>
+      <div>전체 승률 검색 · 1등 배팅</div>
+      <div>
+        <select aria-label={name + " 어시 최소 회차"} value={value.round}
+          onChange={event => update("round", Number(event.target.value))}>{assistRounds}</select> 이상
+        <select aria-label={name + " 어시 최소 승률"} value={value.rate}
+          onChange={event => update("rate", Number(event.target.value))}>{assistRates}</select> 이상
+      </div>
+    </>}
+  </div>;
+}
+
 function BetGroup({ mode, number, label, group = {}, setDraft, wild, children }) {
   function change(patch) {
     setDraft(prev => ({ ...prev, [mode]: { ...prev[mode], ...patch } }));
   }
 
-  const name = wild ? label : `금강석${number}`;
+  const name = number ? `금강석${number}` : label;
   return <section aria-label={label}>
     <header>
-      <h3 aria-label={wild ? label : `금강석경국점 ${number}`}>
-        {wild ? label : <>金江石慶國點<span>{number}</span></>}
+      <h3 aria-label={number ? `금강석경국점 ${number}` : label}>
+        {number ? <>金江石慶國點<span>{number}</span></> : label}
       </h3>
       <button type="button" aria-pressed={!!group.enabled} onClick={() => change({ enabled: !group.enabled })}>
         {group.enabled ? "사용함" : "사용안함"}
@@ -86,6 +119,7 @@ function BetGroup({ mode, number, label, group = {}, setDraft, wild, children })
           }} />
       </label>)}
     </div>
+    <ChartAssist name={name} value={group.assist} onChange={assist => change({ assist })} />
   </section>;
 }
 
@@ -316,10 +350,22 @@ export default function GhGeumgangSettings({ blocked, replay = null }) {
                 </BetGroup>
               </div>
             </div>
+            <div className="gg-modes">
+              {["D", "G", "T", "BL"].map(code => (
+                <BetGroup key={code} mode={"main_" + code} label={"경국점 " + code}
+                  group={draft["main_" + code]} setDraft={setDraft}>
+                  <p>메인 경국점 {code} 발동 시 배팅</p>
+                </BetGroup>
+              ))}
+            </div>
           </fieldset>
           {!replay && <>
             <Box sx={{ fontSize: 12, color: "#45576a", lineHeight: 1.65 }}>
               <RoundGuide />
+              <div>어시는 타이를 제외한 게임 회차와 번호별 실제 발동 승률을 기준으로 검색합니다.
+                육매는 1~6번, 십매는 1~10번, 육십매는 두 판의 16개 번호를 비교합니다.</div>
+              <div>처음 검색할 때 후보가 없으면 기본 배팅을 유지합니다. 1등을 정하면 해당 번호의 픽을 기다리고,
+                미적중 시 재검색하며 적중 시 1단계 기본 조건으로 복귀합니다.</div>
               목표획득은 슈 누적 순이익 기준이며 0P 또는 빈칸이면 제한이 없습니다.
               <div>와일드1은 새 줄의 첫 공이 나오면 같은 색으로 완성된 이전 L줄을 확인합니다. 모두 조건을 만족하면 두 번째 공에 초록점으로 배팅합니다.
                 황점 조건에서 미적중하면 세 번째 공에만 다음 단계 금액으로 초록점에 한 번 더 배팅합니다. 새 줄마다 조건을 다시 확인합니다.</div>

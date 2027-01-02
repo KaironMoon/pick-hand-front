@@ -49,6 +49,8 @@ function StrategyWagerTable({ detail, replayMinimum }) {
   const graphNames = Object.keys(wagers).filter(name => /^(6|10)A-\d+$/.test(name))
     .sort((a, b) => a.localeCompare(b, "ko", { numeric: true }));
   const groups = [...strategyGroups];
+  const patterns = ["경국점D", "경국점G", "경국점T", "경국점BL"];
+  if (patterns.some(name => wagers[name])) groups.splice(1, 0, patterns);
   for (let i = 0; i < graphNames.length; i += 9) groups.push(graphNames.slice(i, i + 9));
   return <Box sx={{ overflowX: "auto", mb: 2 }}>
     <Box component="table" aria-label="전략별 배팅 상세" sx={{

@@ -145,14 +145,14 @@ export default function GhGroupSettings({ label, blocked, autoZ }) {
         {locked && !loading && !error && <Alert severity="info">게임 중에는 설정을 변경할 수 없습니다.</Alert>}
         {loading ? "불러오는 중…" : settings.rows && <div className={styles.panel}>
           <div className={styles.heading}>
-            <h2>{label} 오토 설정</h2>
+            <h2><img src={board === 6 ? sixTitle : tenTitle} alt="" />{label} 오토 설정</h2>
             <span>{board}매 전체 그래프 기준</span>
             <button type="button" disabled={disabled} aria-pressed={!!settings.enabled}
               onClick={() => update("enabled", !settings.enabled)}>
               {settings.enabled ? "사용함" : "사용안함"}
             </button>
-            <GhStrategyRounds name={label} value={settings} onChange={update} disabled={disabled} />
           </div>
+          <GhStrategyRounds name={label} value={settings} onChange={update} disabled={disabled} />
           <div className={styles.layout}>
             <fieldset disabled={disabled}><Amounts amounts={settings.plans} update={update} /></fieldset>
             <fieldset disabled={disabled}>

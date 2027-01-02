@@ -116,6 +116,7 @@ function PatternBoard({ road, columns, readOnly, settings, preview }) {
     <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 0.75,
       fontSize: 14, fontWeight: 700, color: "#fff", fontVariantNumeric: "tabular-nums" }}>
       {road.wilds && <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, width: "100%" }}>
+        {road.main_patterns?.map(info => <StackStatus info={info} key={info.name} />)}
         {road.wilds.map(info => <StackStatus info={info} key={info.name} />)}
       </Box>}
       {preview ? <GeumgangHeader info={road.status} />
